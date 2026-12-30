@@ -2,6 +2,8 @@
 // Pure functions over the saved log. Only the player's choices are saved (hero.worn, hero.petName),
 // so taking a card back takes back its damage and anything that damage won.
 
+import { afterHit, newDay, trickFor } from './tricks.js';
+
 export const SLOTS = { head: 'Head', hand: 'Main hand', off: 'Off hand', back: 'Back' };
 
 // Every piece adds to the roll for one ability while it is worn.
@@ -63,14 +65,19 @@ const most = (list) => list.reduce((best, k) => (list.filter((x) => x === k).len
 function walk(state) {
   const log = state.log.filter((e) => !e.undone).sort((a, b) => (a.first ?? a.at) - (b.first ?? b.at));
   const slain = [], items = [], polish = {}, hits = new Map(), raised = [];
+  let so = newDay(null); // today's hits so far, for the dragon's trick
   let index = 0, hurt = 0, twenties = 0, hatched = false;
   for (const e of log) {
     const target = dragonAt(index);
     const weak = target.weak === e.ability;
     const before = hatched ? stageAt(raised.length) : 0;
     const help = STAGES[before].help;
-    const damage = Math.max(1, e.total ?? e.die) * (e.outcome === 'crit' ? 2 : 1) * (weak ? 2 : 1) + help;
-    const hit = { target: target.name, damage, weak, help, slain: [], items: [], polished: [], pet: null };
+    if (so.day !== e.day) so = newDay(e.day);
+    const plain = Math.max(1, e.total ?? e.die) * (e.outcome === 'crit' ? 2 : 1) * (weak ? 2 : 1);
+    const trick = trickFor(e.day)?.extra(plain, e, so) ?? 0;
+    so = afterHit(so, e.ability, weak);
+    const damage = plain + trick + help;
+    const hit = { target: target.name, damage, weak, trick, help, slain: [], items: [], polished: [], pet: null };
     if (hatched) {
       raised.push(e.ability);
       if (stageAt(raised.length) > before) hit.pet = STAGES[stageAt(raised.length)].stage;
@@ -94,7 +101,7 @@ function walk(state) {
     items.push(...hit.items);
     hits.set(e.id, hit);
   }
-  return { index, hurt, slain, items, polish, hits, twenties, raised, hatched };
+  return { index, hurt, slain, items, polish, hits, twenties, raised, hatched, so };
 }
 
 /** Everything won so far, and what is next. */
@@ -121,8 +128,14 @@ export function hoard(state) {
   };
 }
 
-/** What one finished quest did: { target, damage, weak, help, slain, items, polished, pet }, or null once it is taken back. */
+/** What one finished quest did: { target, damage, weak, trick, help, slain, items, polished, pet }, or null once it is taken back. */
 export const hitFor = (state, entry) => walk(state).hits.get(entry.id) ?? null;
+
+/** Whether playing a card of this ability next would set off today's trick. False when that is up to the die. */
+export function setsOffTrick(state, ability, day) {
+  const { so } = walk(state);
+  return trickFor(day)?.cards?.(ability, so.day === day ? so : newDay(day)) ?? false;
+}
 
 /** What the hero has on, by slot. Anything not owned, or no longer owned, is left out. */
 export function wearing(state) {
