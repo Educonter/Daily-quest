@@ -1,11 +1,11 @@
 import {
   ABILITIES, ABILITY_KEYS, CLASSES, DIFFICULTIES, MAX_SCORE, RANKS, addDays, boost, complete, dayKey, doneEntry,
-  guessAbility, isDue, parseBackup, perksFor, reopen, sheet as derive, signed, streak,
+  editQuest, guessAbility, isDue, parseBackup, perksFor, reopen, sheet as derive, signed, streak,
 } from './rules.js';
 import { empty, openStore } from './store.js';
 import { HAIRS, SKINS, STYLES, defaultLook, portrait } from './hero.js';
 import { rollDice } from './dice.js';
-import { cardBack, courtCard, describe, glyph, questCard, stamp, suitStyle } from './cards.js';
+import { cardBack, courtCard, describe, glyph, picture, questCard, stamp, suitStyle, titleClass } from './cards.js';
 import { mountHand } from './hand.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -42,7 +42,7 @@ let toastTimer;
 function toast(text, action, run) {
   clearTimeout(toastTimer);
   toastEl.innerHTML = `<div><span>${esc(text)}</span>${action ? `<button type="button">${esc(action)}</button>` : ''}</div>`;
-  if (action) $('button', toastEl).onclick = () => { toastEl.innerHTML = ''; run(); };
+  if (action) $('button', toastEl).onclick = () => { toastEl.innerHTML = ''; run(); refocus(); };
   toastTimer = setTimeout(() => { toastEl.innerHTML = ''; }, action ? 6000 : 3500);
 }
 
@@ -51,8 +51,28 @@ function commit(next) {
   render();
   save();
 }
+let unsaved = false;
+const warnUnsaved = () => toast('That change is not saved yet.', 'Try again', save);
 function save() {
-  store.save(state).catch(() => toast('That change is not saved yet.', 'Try again', save));
+  store.save(state).then(() => { unsaved = false; }, () => { unsaved = true; warnUnsaved(); });
+}
+
+// ---- Focus. Screens are rebuilt as HTML, so the focused control is found again by name.
+
+let lastFocus = null; // the control last focused outside a dialog; stays null for touch-only use
+document.addEventListener('focusin', (e) => {
+  if (!e.target.closest('dialog, #toast')) lastFocus = { id: e.target.id, act: e.target.dataset.act };
+});
+/** If focus fell to the page, put it back on the same control, or on the nearest thing that took its place. */
+function refocus() {
+  const held = document.activeElement;
+  if (!lastFocus || (held && held !== document.body && !held.closest('dialog:not([open])'))) return; // a dialog that just closed may still hold it
+  const { id, act } = lastFocus;
+  const next = (id && document.getElementById(id))
+    || (/^(slot|back)-/.test(id) && document.getElementById(`slot-${picked}`))
+    || (!id && act && $(`[data-act="${act}"]`))
+    || $('#play') || $('[data-act=new]', view) || $('[aria-current=page]', tabs);
+  next?.focus({ preventScroll: true });
 }
 
 // ---- Screens
@@ -115,7 +135,7 @@ function listView(s) {
 
 function tableView(open, done) {
   if (!done.length) return `<div class="table"><p class="drop">${open.length ? 'Done one? Flick its card up here' : ''}</p></div>`;
-  return `<div class="table"><ul class="played${open.length ? '' : ' full'}" style="--n:${done.length}">${done.map((q, i) => {
+  return `<div class="table"><ul class="played${open.length ? '' : ' full'}" aria-label="On the table" style="--n:${done.length}">${done.map((q, i) => {
     const e = doneEntry(state, q, shownDay);
     return `<li style="--tilt:${((i * 47) % 13) - 6}deg"><button type="button" id="back-${q.id}" data-act="reopen" data-id="${q.id}" aria-label="Take back ${esc(q.title)}, rolled ${e.die}, ${e.xp} XP">${questCard(q, '', e.die)}</button></li>`;
   }).join('')}</ul></div>`;
@@ -133,7 +153,7 @@ function handView(s) {
     const earned = done.reduce((sum, q) => sum + doneEntry(state, q, shownDay).xp, 0);
     low = done.length
       ? `<div class="over"><h2>Hand played out</h2><p>${earned} XP today. New cards at midnight.</p><button type="button" class="secondary" data-act="new">Take on one more</button>${viewSwitch()}</div>`
-      : `<div class="over">${cardBack()}<h2>${state.quests.length ? 'No cards today' : 'Your hand is empty'}</h2><p>${state.quests.length ? `${plural(rest.length, 'quest')} waiting for other days.` : 'Add one thing you want to get done.'}</p><button type="button" class="primary" data-act="new">Make a card</button>${rest.length ? viewSwitch() : ''}</div>`;
+      : `<div class="over">${cardBack()}<h2>${rest.length ? 'No cards today' : 'Your hand is empty'}</h2><p>${rest.length ? `${plural(rest.length, 'quest')} waiting for other days.` : 'Add one thing you want to get done.'}</p><button type="button" class="primary" data-act="new">Make a card</button>${rest.length ? viewSwitch() : ''}</div>`;
   }
   return `<div class="game">${topBar(s)}${tableView(open, done)}${low}</div>`;
 }
@@ -145,6 +165,7 @@ function showFront() {
   if (!count) return;
   count.textContent = `${i + 1} of ${open.length}`;
   $('#play').setAttribute('aria-label', `Play ${open[i].title}`);
+  view.querySelectorAll('.slot').forEach((slot, n) => { if (n === i) slot.setAttribute('aria-current', 'true'); else slot.removeAttribute('aria-current'); });
 }
 
 function wireHand() {
@@ -196,7 +217,7 @@ function heroView(s) {
 
 function render() {
   if (!state.hero) return;
-  const focus = document.activeElement?.id;
+  const focused = document.activeElement !== document.body;
   const s = derive(state);
   view.innerHTML = tab === 'hero' ? heroView(s) : mode === 'hand' ? handView(s) : listView(s);
   document.body.classList.toggle('fixed', tab === 'quests' && mode === 'hand');
@@ -206,7 +227,7 @@ function render() {
     <button type="button" id="tab-quests" data-act="quests" ${tab === 'quests' ? 'aria-current="page"' : ''}>${icon(ICONS.hand)}Today</button>
     <button type="button" id="tab-new" class="add" data-act="new">${icon(ICONS.add)}New quest</button>
     <button type="button" id="tab-hero" data-act="hero" ${tab === 'hero' ? 'aria-current="page"' : ''}>${icon(ICONS.hero)}Hero</button>`;
-  if (focus && document.activeElement === document.body) document.getElementById(focus)?.focus({ preventScroll: true });
+  if (focused) refocus();
 }
 
 function go(next) {
@@ -231,7 +252,7 @@ const radios = (name, options, value, cls) => `<div class="${cls}">${options.map
 function questSheet(q) {
   const isNew = !q;
   const v = q ?? { title: '', ability: 'str', difficulty: 'medium', repeat: 'daily', days: [1, 2, 3, 4, 5] };
-  const form = openSheet(isNew ? 'New quest' : 'Edit quest', `<div class="making"></div>
+  const form = openSheet(isNew ? 'New quest' : 'Edit quest', `<div class="making" aria-hidden="true"></div>
     <label class="field" for="q-title">What do you want to do?</label>
     <input id="q-title" name="title" type="text" maxlength="80" autocomplete="off" enterkeyhint="done" value="${esc(v.title)}" aria-describedby="q-error">
     <p class="error" id="q-error" role="alert"></p>
@@ -247,11 +268,21 @@ function questSheet(q) {
     const f = new FormData(form);
     return { ...(q ?? { id: '' }), title: f.get('title').trim(), ability: f.get('ability'), difficulty: f.get('difficulty'), repeat: f.get('repeat'), days: f.getAll('days').map(Number) };
   };
+  let face = '';
   const sync = () => {
     const now = read();
+    const shown = now.title || 'Your quest';
+    const next = [now.ability, now.difficulty, noteFor(now)].join();
+    if (next === face) { // only the words changed: leave the picture alone
+      const words = $('.making .title', form);
+      words.textContent = shown;
+      words.className = titleClass(shown);
+      return;
+    }
+    face = next;
     days.hidden = now.repeat !== 'days';
     $('.hint', form).textContent = `Good for: ${ABILITIES[now.ability].hint.toLowerCase()}`;
-    $('.making', form).innerHTML = questCard({ ...now, title: now.title || 'Your quest' }, noteFor(now));
+    $('.making', form).innerHTML = questCard({ ...now, title: shown }, noteFor(now));
   };
   sync();
   form.addEventListener('change', (e) => { if (e.target.name === 'ability') chosen = true; error.textContent = ''; sync(); });
@@ -267,10 +298,18 @@ function questSheet(q) {
     if (!next.title) { error.textContent = 'Give the quest a name first.'; title.focus(); return; }
     if (next.repeat === 'days' && !next.days.length) { error.textContent = 'Pick at least one day.'; $('input', days).focus(); return; }
     closeSheet();
+    const moved = tab !== 'quests';
     tab = 'quests';
-    if (isNew) picked = next.id;
-    commit({ ...state, quests: isNew ? [...state.quests, next] : state.quests.map((x) => (x.id === q.id ? next : x)) });
-    if (isNew && !isDue(state, next, shownDay)) toast('Quest added for its own days.');
+    const due = isDue(state, next, shownDay);
+    if (isNew && due) picked = next.id;
+    if (isNew) commit({ ...state, quests: [...state.quests, next] });
+    else {
+      const edited = editQuest(state, next, shownDay, newId());
+      if (picked === q.id) picked = edited.id;
+      commit(edited.state);
+    }
+    if (moved) scrollTo(0, 0);
+    if (isNew && !due) toast('Quest added for its own days.');
   };
   if (isNew) title.focus();
 }
@@ -279,6 +318,7 @@ function removeQuest(id) {
   const index = state.quests.findIndex((q) => q.id === id);
   const q = state.quests[index];
   closeSheet();
+  if (!q) return; // already deleted on another device
   commit({ ...state, quests: state.quests.filter((x) => x.id !== id) });
   toast('Quest deleted. You keep its XP.', 'Undo', () => commit({ ...state, quests: state.quests.toSpliced(index, 0, q) }));
 }
@@ -303,7 +343,7 @@ function bindHeroForm(form, box, { level, tier }, onDone) {
     form.querySelectorAll('.classes label').forEach((l) => { $('svg', l).outerHTML = portrait({ cls: $('input', l).value, look: h.look }); });
   };
   paint();
-  form.addEventListener('change', paint);
+  form.addEventListener('change', (e) => { if (e.target.name !== 'name') paint(); });
   form.addEventListener('input', () => { $('#h-error').textContent = ''; });
   form.onsubmit = (e) => {
     e.preventDefault();
@@ -376,6 +416,40 @@ async function copyBackup() {
 
 // ---- The roll
 
+const FLIGHT = 280; // ms
+
+/** Keyframes for a card travelling home from `off` pixels away, starting at the speed `v` (px/s) it was thrown with. */
+function flight(off, scale, v = { x: 0, y: 0 }, tilt = 0) {
+  const T = FLIGHT / 1000, STEPS = 14;
+  const pull = (d, speed, w, t) => (d + (speed + w * d) * t) * Math.exp(-w * t);
+  const home = (d, speed, w, t) => pull(d, speed, w, t) - pull(d, speed, w, T) * (t / T);
+  return Array.from({ length: STEPS + 1 }, (_, i) => {
+    const t = (i / STEPS) * T;
+    // Up leads and sideways follows, which bends the path into an arc; a sideways throw makes the card lean.
+    return { transform: `translate(${home(off.x, v.x, 20, t)}px, ${home(off.y, v.y, 26, t)}px) rotate(${tilt + home(-tilt, v.x * 0.2, 20, t)}deg) scale(${1 + home(scale - 1, 0, 22, t)})` };
+  });
+}
+
+/** The played card drops from where it was onto its place on the table; the die that struck it becomes its stamp. */
+function landCard(id, from, die) {
+  const card = document.getElementById(`back-${id}`)?.querySelector('.card');
+  if (!card || calm.matches) return;
+  const li = card.closest('li'), mark = $('.stamp', card);
+  const c = card.getBoundingClientRect(), m = mark.getBoundingClientRect();
+  const x = c.x + c.width / 2, y = c.y + c.height / 2;
+  const scale = from.width / card.offsetWidth;
+  // The table card has no title plate, so match the tops: the picture then stays in register.
+  const off = { x: from.x + from.width / 2 - x, y: from.y + (card.offsetHeight * scale) / 2 - y };
+  li.style.zIndex = 60;
+  li.animate(flight(off, scale, undefined, parseFloat(li.style.getPropertyValue('--tilt'))), { duration: FLIGHT }).onfinish = () => { li.style.zIndex = ''; };
+  if (!die) return;
+  const art = mark.parentElement;
+  art.style.overflow = 'visible'; // the die hung over the edge of the picture, so its stamp starts there too
+  art.firstElementChild.style.borderRadius = 'inherit';
+  const dx = (die.x - x - off.x) / scale - (m.x + m.width / 2 - x), dy = (die.y - y - off.y) / scale - (m.y + m.height / 2 - y);
+  mark.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${die.r / (mark.clientWidth * 0.477 * scale)})` }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.4,1.25,.6,1)' }).onfinish = () => { art.style.overflow = ''; };
+}
+
 async function completeQuest(id, slot) {
   const q = state.quests.find((x) => x.id === id);
   const before = derive(state);
@@ -383,30 +457,41 @@ async function completeQuest(id, slot) {
   const { open } = todayCards();
   const at = open.findIndex((x) => x.id === id);
   picked = (open[at + 1] ?? open[at - 1])?.id ?? null;
+  const side = open[at + 1] ? 1 : -1;
   const { state: next, entry, rerolled } = complete(state, q, shownDay);
   const after = derive(next);
   commit(next); // saved before the show, so closing the app mid-roll loses nothing
-  if (!rerolled) { toast(`Played again. Your roll of ${entry.die} stands.`); return; }
+  if (!rerolled) {
+    toast(`Played again. Your roll of ${entry.die} stands.`);
+    if (from) { landCard(id, from); hand?.close(side); }
+    return;
+  }
 
-  stage.innerHTML = `<div class="tray"><div class="felt"><div class="thrown">${questCard(q, noteFor(q))}</div><canvas></canvas></div>
+  stage.innerHTML = `<div class="tray"><h2 class="sr" id="stage-title">Rolling for ${esc(q.title)}</h2><div class="felt"><div class="thrown">${questCard(q, noteFor(q))}</div><canvas></canvas></div>
     <div class="result" aria-live="polite"></div></div>`;
   stage.showModal();
   const card = $('.thrown', stage);
   if (from && !calm.matches) {
     const to = card.getBoundingClientRect();
-    card.animate([
-      { transform: `translate(${from.x + from.width / 2 - to.x - to.width / 2}px, ${from.y + from.height / 2 - to.y - to.height / 2}px) scale(${from.width / to.width})` },
-      { transform: 'none' },
-    ], { duration: 280, easing: 'cubic-bezier(.16,1,.3,1)' });
+    const off = { x: from.x + from.width / 2 - to.x - to.width / 2, y: from.y + from.height / 2 - to.y - to.height / 2 };
+    card.animate(flight(off, from.width / to.width, slot.flick), { duration: FLIGHT });
   }
   const roll = rollDice($('canvas', stage), entry.rolls, YOU, {
     still: calm.matches,
-    onImpact: () => card.animate([{ transform: 'none' }, { transform: 'translateY(9px) rotate(-3deg) scale(.96)', offset: 0.25 }, { transform: 'translateY(-3px) rotate(1deg)', offset: 0.6 }, { transform: 'none' }], { duration: 380, easing: 'ease-out' }),
+    // Down within two frames, then a slower recoil. Added to the flight, in case a tap brings the die down early.
+    onImpact: (force, way) => card.animate([
+      { transform: 'none', easing: 'ease-out' },
+      { transform: `translateY(${12 * force}px) rotate(${3 * force * way}deg) scale(${1 - 0.045 * force})`, offset: 0.1, easing: 'ease-in-out' },
+      { transform: `translateY(${-4 * force}px) rotate(${-1.2 * force * way}deg) scale(${1 + 0.008 * force})`, offset: 0.5, easing: 'ease-in-out' },
+      { transform: 'none' },
+    ], { duration: 380, composite: 'add' }),
   });
   stage.onclick = () => roll.skip();
   await roll.finished;
   stage.onclick = null;
+  if (!card.isConnected) return; // closed mid-roll, and another card is already on the stage
   if (!stage.open) { if (after.level > before.level) levelUp(before, after); return; }
+  $('#stage-title', stage).remove();
 
   const title = { crit: 'Critical success!', success: 'Success!', done: 'Quest done' }[entry.outcome];
   const kept = entry.rolls.length > 1 ? `Rolled ${entry.rolls.join(' and ')}, kept ${entry.die}. ` : '';
@@ -419,7 +504,13 @@ async function completeQuest(id, slot) {
   const button = $('.result button', stage);
   if (!up && !todayCards().open.length) button.textContent = 'Finish';
   button.focus({ preventScroll: true });
-  button.onclick = () => { if (up) levelUp(before, after); else stage.close(); };
+  button.onclick = () => {
+    if (up) { levelUp(before, after); return; }
+    const last = card.getBoundingClientRect();
+    stage.close();
+    landCard(id, last, roll.rest);
+    hand?.close(side);
+  };
 }
 
 function levelUp(before, after) {
@@ -445,17 +536,21 @@ function levelUp(before, after) {
 function raise(k) {
   const before = state;
   commit(boost(state, k));
-  if (stage.open) stage.repaint?.();
-  else toast(`${ABILITIES[k].name} is now ${derive(state).scores[k]}.`, 'Undo', () => commit({ ...state, hero: { ...state.hero, boosts: before.hero.boosts } }));
+  if (stage.open) {
+    stage.repaint?.();
+    ($(`#boost-${k}`, stage) ?? $('.ability.can', stage) ?? $('[data-act=close-stage]', stage))?.focus({ preventScroll: true });
+  } else toast(`${ABILITIES[k].name} is now ${derive(state).scores[k]}.`, 'Undo', () => commit({ ...state, hero: { ...state.hero, boosts: before.hero.boosts } }));
 }
 
 function reopenQuest(id) {
   const q = state.quests.find((x) => x.id === id);
-  const { xp } = doneEntry(state, q, shownDay);
-  commit(reopen(state, q, shownDay));
-  picked = id;
-  render();
-  toast(`Back in your hand. ${xp} XP returned.`, 'Undo', () => commit(complete(state, q, shownDay).state));
+  const day = shownDay; // Undo belongs to this day, even just past midnight
+  const { xp } = doneEntry(state, q, day);
+  const next = reopen(state, q, day);
+  const due = isDue(next, q, day); // its days may have been edited since it was played
+  if (due) picked = id;
+  commit(next);
+  toast(`${due ? 'Back in your hand' : 'Taken back'}. ${xp} XP returned.`, 'Undo', () => commit(complete(state, q, day).state));
 }
 
 // ---- Wiring
@@ -496,6 +591,11 @@ function checkDay() {
 }
 document.addEventListener('visibilitychange', checkDay);
 setInterval(checkDay, 30000);
+for (const el of [sheetEl, stage]) el.addEventListener('close', () => {
+  checkDay(); // the day may have turned while it was open
+  refocus();
+  if (unsaved) warnUnsaved(); // a message under a dialog cannot be seen
+});
 
 async function start() {
   try {
@@ -510,5 +610,6 @@ async function start() {
   }
   if (state.hero) render(); else welcome();
 }
+for (const k of ABILITY_KEYS) new Image().src = picture(k); // so that a new card never shows blank
 start();
 if ('serviceWorker' in navigator && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {});

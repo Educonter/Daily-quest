@@ -158,6 +158,19 @@ export function reopen(state, quest, day) {
   return { ...state, log: state.log.map((e) => (e.quest === quest.id && e.day === day ? { ...e, undone: true } : e)) };
 }
 
+/**
+ * Save an edited quest. Returns { state, id }.
+ * A repeating quest with history that becomes a one-off starts over under a new id: a one-off
+ * counts as finished once its log has any entry, so the old id would hide it for good.
+ */
+export function editQuest(state, quest, day, freshId) {
+  const old = state.quests.find((q) => q.id === quest.id);
+  const restart = quest.repeat === 'once' && old?.repeat !== 'once' && !isDue(state, quest, day);
+  const next = restart ? { ...quest, id: freshId } : quest;
+  // If another device deleted it meanwhile, saving brings it back.
+  return { state: { ...state, quests: old ? state.quests.map((q) => (q === old ? next : q)) : [...state.quests, next] }, id: next.id };
+}
+
 export function boost(state, ability) {
   const s = sheet(state);
   if (s.points < 1 || s.scores[ability] >= MAX_SCORE) return state;
@@ -166,12 +179,12 @@ export function boost(state, ability) {
 }
 
 const GUESSES = [
-  ['str', /gym|work ?out|lift|push.?ups?|pull.?ups?|squat|weights|clean|laundry|trash|vacuum/i],
-  ['con', /water|sleep|bed|run\b|walk|jog|bike|swim|eat|vegetable|breakfast|vitamin|stretch|teeth/i],
-  ['int', /read|study|learn|homework|code|write|lesson|course|language|work on/i],
-  ['wis', /meditat|journal|plan|budget|pray|breath|therapy|reflect|screen/i],
-  ['cha', /call|text|friend|mum|mom|dad|family|email|meet|date|thank/i],
-  ['dex', /practi[cs]e|guitar|piano|draw|paint|cook|tidy|dish|craft|animat|yoga/i],
+  ['str', /\b(gym|work(ing)? ?out|lift|weight|push.?up|pull.?up|squat|clean|laundry|trash|vacuum)/i],
+  ['con', /\b(water|sleep|bed|run\b|running|walk|jog|bike|swim|eat|vegetable|breakfast|vitamin|stretch|teeth)/i],
+  ['int', /\b(read|study|learn|homework|code|write|lesson|course|language|work on)/i],
+  ['wis', /\b(meditat|journal|plan|budget|pray|breath|therapy|reflect|screen)/i],
+  ['cha', /\b(call|text|friend|mum|mom|dad|family|email|meet|date|thank)/i],
+  ['dex', /\b(practi[cs]e|guitar|piano|draw|paint|cook|tidy|dish|craft|animat|yoga)/i],
 ];
 export const guessAbility = (title) => GUESSES.find(([, re]) => re.test(title))?.[0] ?? null;
 

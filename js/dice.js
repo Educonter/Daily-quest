@@ -67,14 +67,27 @@ function drawDie(ctx, M, x, y, size, [h, s, l]) {
   }
 }
 
-// Height above the tray: one tall drop, then two smaller bounces.
-function bounce(t) {
-  const arcs = [[-0.42, 0.42, 1], [0.42, 0.74, 0.3], [0.74, 0.94, 0.08]];
-  for (const [a, b, h] of arcs) if (t < b) { const u = (2 * t - a - b) / (b - a); return h * (1 - u * u); }
-  return 0;
+// One throw, in ms. Every hop falls under the same gravity, so a lower hop is also a shorter one.
+// Speed is constant in the air and is lost at each contact with the card, for travel and spin alike.
+const HITS = [480, 910, 1090];
+const HOPS = [0.2, 0.035];
+const THROWN = 0.6; // extra height at the start: the die comes in already moving
+const LEFT = [1, 0.323, 0.051, 0]; // share of the travel and spin still to go at the start and at each hit
+const LATE = 60; // a second die lands just after the first
+const DURATION = HITS[2] + LATE;
+
+function throwAt(ms) {
+  const t = Math.max(0, ms);
+  const leg = HITS.findIndex((hit) => t < hit);
+  if (leg < 0) return { lift: 0, left: 0 };
+  const from = leg ? HITS[leg - 1] : 0;
+  const u = (t - from) / (HITS[leg] - from);
+  const lift = leg ? HOPS[leg - 1] * 4 * u * (1 - u) : 1 - u * u + THROWN * (1 - u);
+  const left = leg === 2 ? LEFT[2] * (1 - u) ** 2 : LEFT[leg] + (LEFT[leg + 1] - LEFT[leg]) * u;
+  return { lift, left };
 }
 
-/** Roll the dice. Resolves when they settle; `onImpact` fires as they first hit. `skip()` lands them at once. */
+/** Roll the dice. Resolves when they settle; `onImpact(force, side)` fires at each hit that the card should feel. `skip()` lands them at once. */
 export function rollDice(canvas, rolls, color, { still = false, onImpact } = {}) {
   const ctx = canvas.getContext('2d');
   const box = canvas.getBoundingClientRect();
@@ -86,42 +99,49 @@ export function rollDice(canvas, rolls, color, { still = false, onImpact } = {})
   const kept = rolls.indexOf(Math.max(...rolls));
   const dice = rolls.map((value, i) => {
     const f = FACES.find((g) => g.value === value);
+    const way = i ? -1 : 1; // travels right, or left for the second die
     return {
       target: [f.right, f.up, f.n],
-      axis: unit([0.7 + Math.random() * 0.4, (i ? -0.8 : 0.8) + Math.random() * 0.3, 0.3]),
-      turns: 13 + i * 2 + Math.random() * 2,
+      // The angle runs down to 0, so this axis is the reverse of the roll: over the top, the way the die travels.
+      axis: unit([-0.6 - Math.random() * 0.4, -way * (0.8 + Math.random() * 0.3), way * 0.3]),
+      turns: 10 + Math.random() * 2,
+      late: i * LATE,
       x: box.width / 2 + (rolls.length > 1 ? (i ? 1 : -1) * box.width * 0.24 : 0),
-      from: (i ? 1 : -1) * box.width * 0.35,
+      from: -way * box.width * (rolls.length > 1 ? 0.1 : 0.35), // two dice start closer in, clear of the canvas edge
       dim: i !== kept,
     };
   });
   const ground = box.height * 0.56;
-  const DURATION = 1150;
+  const total = rolls.length > 1 ? DURATION : HITS[2];
   let done;
-  let struck = still;
+  let hits = still ? 2 : 0;
   let start = still ? -Infinity : null;
   const finished = new Promise((resolve) => { done = resolve; });
   function frame(now) {
     start ??= now;
-    const t = Math.min(1, (now - start) / DURATION);
-    const rest = (1 - t) ** 3;
-    if (!struck && t >= 0.42) { struck = true; onImpact?.(); }
+    const ms = Math.min(total, now - start);
+    while (hits < 2 && ms >= HITS[hits]) {
+      if (ms < total || !hits) onImpact?.(hits ? 0.3 : 1, Math.sign(dice[0].from));
+      hits++;
+    }
     ctx.clearRect(0, 0, box.width, box.height);
     for (const d of dice) {
-      const x = d.x + d.from * rest;
-      const lift = bounce(t);
-      ctx.globalAlpha = 0.45 - 0.3 * Math.min(1, lift);
+      const { lift, left } = throwAt(ms === total ? Infinity : ms - d.late);
+      const x = d.x + d.from * left;
+      const high = Math.min(1, lift); // the shadow gathers under the die as it comes down
+      ctx.globalAlpha = 0.5 - 0.44 * Math.sqrt(high);
       ctx.fillStyle = '#000';
       ctx.beginPath();
-      ctx.ellipse(x, ground + size * 1.02, size * (0.8 - 0.25 * lift), size * 0.14, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, ground + size * 1.02, size * (0.68 + 0.4 * high), size * (0.12 + 0.08 * high), 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.globalAlpha = t === 1 && d.dim ? 0.4 : 1;
-      drawDie(ctx, mul(spinMatrix(d.axis, d.turns * rest), d.target), x, ground - lift * box.height * 0.75, size, color);
+      ctx.globalAlpha = ms === total && d.dim ? 0.4 : 1;
+      drawDie(ctx, mul(spinMatrix(d.axis, d.turns * left), d.target), x, ground - lift * box.height * 0.75, size, color);
     }
     ctx.globalAlpha = 1;
-    if (t < 1) requestAnimationFrame(frame);
+    if (ms < total) requestAnimationFrame(frame);
     else done();
   }
   if (still) frame(0); else requestAnimationFrame(frame);
-  return { finished, skip() { start = -Infinity; } };
+  const top = dice[kept];
+  return { finished, skip() { start = -Infinity; }, rest: { x: box.x + top.x, y: box.y + ground, r: size } };
 }

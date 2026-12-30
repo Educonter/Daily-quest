@@ -34,12 +34,20 @@ function fromDocs(docs) {
   };
 }
 
+// Compares documents whatever order the database returns their fields in.
+const flat = (doc) => JSON.stringify(doc, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
+// What the server really holds, by id. Quest order is kept as stored, so a stale one gets rewritten on the next save.
+const flatDocs = (docs) => new Map(docs.map((d) => d.data()).map((d) => [d.type === 'hero' ? 'hero' : `${d.type === 'quest' ? 'q' : 'l'}-${d.value.id}`, flat(d)]));
+
 function dbStore(db, userId) {
   const items = db.collection(`data/users/${userId}`);
   let saved = new Map(); // id -> JSON last known to be stored
   let queue = Promise.resolve();
   let pending = 0;
-  const remember = (state) => { saved = new Map([...toDocs(state)].map(([id, d]) => [id, JSON.stringify(d)])); };
+  let take = () => {};
+  let failed = false; // this device holds a change the server refused; do not let a snapshot wipe it
+  let held = null; // newest snapshot that arrived while a save was open
+  const touched = new Set(); // ids written since the last snapshot we took in
 
   return {
     kind: 'db',
@@ -48,12 +56,16 @@ function dbStore(db, userId) {
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error('timeout')), 15000);
         let ready = false;
+        take = (snapDocs) => {
+          const docs = flatDocs(snapDocs), state = fromDocs(snapDocs);
+          touched.clear();
+          const same = docs.size === saved.size && [...docs].every(([id, json]) => saved.get(id) === json);
+          saved = docs;
+          if (!ready) { ready = true; clearTimeout(timer); resolve(state); } else if (!same) onRemote(state); // an echo of our own save changes nothing
+        };
         items.onSnapshot((snap) => {
-          if (snap.metadata?.fromCache || pending) return;
-          const state = fromDocs(snap.docs);
-          remember(state);
-          if (ready) onRemote(state);
-          else { ready = true; clearTimeout(timer); resolve(state); }
+          if (snap.metadata?.fromCache) return;
+          if (pending || failed) held = snap.docs; else take(snap.docs);
         }, (err) => { clearTimeout(timer); reject(err); });
       });
     },
@@ -62,17 +74,26 @@ function dbStore(db, userId) {
       pending++;
       const run = queue.then(async () => {
         for (const [id, doc] of next) {
-          const json = JSON.stringify(doc);
+          const json = flat(doc);
           if (saved.get(id) === json) continue;
           await db.doc(`data/users/${userId}/${id}`).set(doc);
           saved.set(id, json);
+          touched.add(id);
         }
         for (const id of [...saved.keys()]) {
           if (next.has(id)) continue;
           await db.doc(`data/users/${userId}/${id}`).delete();
           saved.delete(id);
+          touched.add(id);
         }
-      }).finally(() => { pending--; });
+      }).then(() => { failed = false; }, (err) => { failed = true; throw err; }).finally(() => {
+        pending--;
+        if (pending || failed || !held) return;
+        const late = held, docs = flatDocs(late);
+        held = null;
+        // One taken before our own writes landed is out of date; a newer one follows.
+        if ([...touched].every((id) => docs.get(id) === saved.get(id))) take(late);
+      });
       queue = run.catch(() => {});
       return run;
     },

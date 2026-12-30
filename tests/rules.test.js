@@ -66,6 +66,21 @@ test('due days', () => {
   assert.equal(r.isDue(done, once, r.addDays(DAY, 1)), false);
   assert.equal(r.doneEntry(done, once, r.addDays(DAY, 1)), null);
 });
+test('a repeating quest turned into a one-off can still be played', () => {
+  const g = r.complete(game(), q(), '2026-12-29', die(5)).state;
+  const once = q({ repeat: 'once', title: 'Gym, last time' });
+  const e = r.editQuest(g, once, DAY, 'b');
+  assert.equal(e.id, 'b');
+  assert.equal(r.isDue(e.state, e.state.quests[0], DAY), true);
+  assert.equal(r.totalXp(e.state), r.totalXp(g));
+  const played = r.complete(g, q(), DAY, die(5)).state; // played today: it stays on the table under its own id
+  assert.equal(r.editQuest(played, once, DAY, 'b').id, 'a');
+  assert.equal(r.editQuest(g, q({ title: 'Swim' }), DAY, 'b').state.quests[0].title, 'Swim');
+});
+test('ability guesses match whole words from their start', () => {
+  const guess = { 'Breathing exercises': 'wis', 'Eat breakfast': 'con', 'Great update': null, 'Buy bread': null, 'Work out': 'str', 'Push-ups': 'str', 'Lift weights': 'str', 'Read 10 pages': 'int', 'Call mum': 'cha', 'Practise guitar': 'dex' };
+  for (const [title, ability] of Object.entries(guess)) assert.equal(r.guessAbility(title), ability, title);
+});
 test('streaks survive an unfinished today and break on a gap', () => {
   let g = game();
   for (const d of ['2026-12-26', '2026-12-28', '2026-12-29']) g = r.complete(g, q(), d, die(5)).state;

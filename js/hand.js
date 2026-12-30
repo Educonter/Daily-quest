@@ -2,6 +2,8 @@
 
 const STIFF = 260, DAMP = 28;
 const FLICK = 0.55; // px per ms
+const DEAL = 0.36, DEAL_GAP = 0.05; // seconds: one card's trip from the deck, and the wait before the next
+const CLOSE = 0.45; // how far the fan opens, in cards, before it closes over a played card
 
 export function mountHand(el, { index = 0, calm = false, deal = false, onIndex, onPlay, onOpen }) {
   const slots = [...el.querySelectorAll('.slot')];
@@ -13,6 +15,7 @@ export function mountHand(el, { index = 0, calm = false, deal = false, onIndex, 
   let frame = 0;
   let before = 0;
   let step = 100;
+  let dealing = deal && !calm ? 0 : Infinity; // seconds since the deal began
 
   function measure() { step = (slots[0]?.offsetWidth || 240) * 0.5; }
   function paint() {
@@ -22,10 +25,17 @@ export function mountHand(el, { index = 0, calm = false, deal = false, onIndex, 
       const near = Math.min(1, Math.abs(d));
       const side = Math.sign(d) * near * step * 0.32; // open a gap around the front card
       const raised = i === current ? lift.x : 0;
-      slot.style.transform = `translate(${d * step + side}px, ${Math.abs(d) ** 1.6 * step * 0.13 - raised}px) rotate(${d * 7 * (1 - Math.min(1, raised / 120))}deg) scale(${1 - near * 0.12})`;
-      slot.style.zIndex = 50 - Math.abs(i - front);
-      slot.style.visibility = Math.abs(d) > 4 ? 'hidden' : '';
+      const out = dealing === Infinity ? 1 : dealtOut(i); // 0 in the deck below the screen, 1 in the hand
+      slot.style.transform = `translate(${(d * step + side) * out}px, ${Math.abs(d) ** 1.6 * step * 0.13 - raised + (1 - out) * step * 3.6}px) rotate(${d * 7 * (1 - Math.min(1, raised / 120)) - (1 - out) * 14}deg) scale(${1 - near * 0.12})`;
+      const z = String(50 - Math.abs(i - front)), seen = Math.abs(d) > 4 ? 'hidden' : '';
+      if (slot.style.zIndex !== z) slot.style.zIndex = z;
+      if (slot.style.visibility !== seen) slot.style.visibility = seen;
     });
+  }
+  const dealOrder = (i) => Math.max(0, Math.min(4, i - Math.max(0, pos.to - 2)));
+  function dealtOut(i) {
+    const u = Math.max(0, Math.min(1, (dealing - dealOrder(i) * DEAL_GAP) / DEAL)) - 1;
+    return 1 + 1.9 * u ** 3 + 0.9 * u ** 2; // slides in, runs a little past its place and settles
   }
   function choose(i, tell = true) {
     const next = Math.max(0, Math.min(last, i));
@@ -47,7 +57,13 @@ export function mountHand(el, { index = 0, calm = false, deal = false, onIndex, 
     before = now;
     frame = 0;
     let moving = false;
-    if (!drag) for (let i = 0; i < 2; i++) moving = [spring(pos, dt / 2), spring(lift, dt / 2)].some(Boolean);
+    // The finger holds one axis; the other keeps settling under it.
+    for (let i = 0; i < 2; i++) moving = [(!drag || drag.axis === 'y') && spring(pos, dt / 2), (!drag || drag.axis === 'x') && spring(lift, dt / 2)].some(Boolean);
+    if (dealing !== Infinity) {
+      dealing += dt;
+      if (dealing > DEAL + 4 * DEAL_GAP) dealing = Infinity;
+      moving = true;
+    }
     paint();
     if (moving && el.isConnected) frame = requestAnimationFrame(tick);
   }
@@ -66,6 +82,9 @@ export function mountHand(el, { index = 0, calm = false, deal = false, onIndex, 
     if (!drag.axis) {
       if (Math.hypot(dx, dy) < 8) return;
       drag.axis = Math.abs(dy) > Math.abs(dx) ? 'y' : 'x';
+      // Start from here, so the card does not jump by the distance it took to tell.
+      Object.assign(drag, { x: e.clientX, y: e.clientY, from: pos.x, lift: lift.x });
+      run();
       el.setPointerCapture(drag.id); // only once it is a drag, so that taps still reach the card
     }
     const dt = Math.max(1, e.timeStamp - drag.t);
@@ -73,10 +92,11 @@ export function mountHand(el, { index = 0, calm = false, deal = false, onIndex, 
     drag.vy = drag.vy * 0.4 + ((e.clientY - drag.py) / dt) * 0.6;
     Object.assign(drag, { px: e.clientX, py: e.clientY, t: e.timeStamp });
     if (drag.axis === 'x') {
-      const raw = drag.from - dx / step;
+      const raw = drag.from - (e.clientX - drag.x) / step;
       pos.x = raw < 0 ? raw * 0.35 : raw > last ? last + (raw - last) * 0.35 : raw; // rubber band at the ends
     } else {
-      lift.x = dy < 0 ? -dy : -dy * 0.2;
+      const up = drag.lift + drag.y - e.clientY;
+      lift.x = up > 0 ? up : up * 0.2;
       el.classList.toggle('ready', lift.x > 90);
     }
     paint();
@@ -86,14 +106,17 @@ export function mountHand(el, { index = 0, calm = false, deal = false, onIndex, 
     const d = drag;
     drag = null;
     el.classList.remove('ready');
+    if (e.timeStamp - d.t > 80) d.vx = d.vy = 0; // the finger had stopped, so nothing is thrown
     if (d.axis === 'x') {
       pos.v = -d.vx * 1000 / step;
       choose(Math.round(pos.x - (d.vx * 130) / step));
     } else if (d.axis === 'y') {
-      const played = e.type === 'pointerup' && (lift.x > 90 || (d.vy < -FLICK && lift.x > 24));
-      if (played) onPlay(current, slots[current]);
-      else { lift.v = 0; run(); }
-    }
+      const played = e.type === 'pointerup' && ((lift.x > 90 && d.vy < FLICK) || (d.vy < -FLICK && lift.x > 20)); // pulling back down keeps the card
+      if (played) {
+        slots[current].flick = { x: d.vx * 1000, y: d.vy * 1000 };
+        onPlay(current, slots[current]);
+      } else { lift.v = -d.vy * 1000; run(); }
+    } else run(); // a touch that caught the fan mid-turn lets it go again
   }
   el.addEventListener('pointerup', release);
   el.addEventListener('pointercancel', release);
@@ -104,7 +127,7 @@ export function mountHand(el, { index = 0, calm = false, deal = false, onIndex, 
   });
   el.addEventListener('keydown', (e) => {
     const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (e.key === 'ArrowUp') { e.preventDefault(); onPlay(current, slots[current]); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); if (e.repeat) return; onPlay(current, slots[current]); }
     if (!by) return;
     e.preventDefault();
     choose(current + by);
@@ -113,7 +136,11 @@ export function mountHand(el, { index = 0, calm = false, deal = false, onIndex, 
 
   measure();
   new ResizeObserver(() => { measure(); paint(); }).observe(el);
-  if (deal && !calm) { lift.x = -260; pos.x = Math.max(0, pos.to - 0.6); run(); }
+  if (dealing === 0) run();
   paint();
-  return { slot: () => slots[current] };
+  return {
+    slot: () => slots[current],
+    /** The hand closes over the gap a played card left. `side` is where the next card comes from: 1 right, -1 left. */
+    close(side) { if (!calm) { pos.x = pos.to - side * CLOSE; run(); paint(); } },
+  };
 }

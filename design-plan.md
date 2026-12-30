@@ -27,7 +27,7 @@ First: parchment with gold, blackletter, a leather or felt tray. Second, what av
 ## Contract
 
 **THESIS** Your day is a hand of cards and you play it. Refuses the habit tracker's checklist.
-**OWN-WORLD** Aubergine silk table; pale printed card stock; six suits, each one flat colour with its own object. The number of objects is the difficulty. Pink belongs to you: your court card, your die, your main button.
+**OWN-WORLD** Aubergine silk table; pale printed card stock; six suits, each one flat colour with its own picture. The number of suit marks is the difficulty. Pink belongs to you: your court card, your die, your main button.
 **STORY** Here is today's hand. Play one. The die lands. Your court card climbs a rank.
 **FIRST-VIEWPORT** Name and XP on top, the table with played cards below it, the fanned hand filling the lower half, and Play under the thumb.
 **FORM+SEED** Spine 6, key fd24d228.
@@ -39,7 +39,7 @@ Medium decision: cards are DOM and SVG so that text stays selectable by screen r
 ## Concept check (same context, not independent)
 
 - Predictable from the category? A checklist with badges, or parchment. Neither is here.
-- Would the signature sit unchanged on a rival? Card swiping is common; a suit card whose pips are its difficulty, struck by the die that decides its reward, belongs to this game.
+- Would the signature sit unchanged on a rival? Card swiping is common; a suit card whose marks show its difficulty, struck by the die that decides its reward, belongs to this game.
 - Props a real product would not ship? Cut: wood grain, candles, a shuffling intro.
 - Speed risk: twenty cards are slow to browse. Binding fix: a list view of the same quests, one tap away and remembered.
 
@@ -55,3 +55,9 @@ Medium decision: cards are DOM and SVG so that text stays selectable by screen r
 | forms | live card preview, suit picker, onboarding | done |
 | loader, cursor, footer, sound | declared out: a phone app that opens at once has no use for them | out |
 | review | see Verdict | done |
+
+## Verdict
+
+REVIEWED-SAME-CONTEXT: verdict not independent. The scanner reports 0 failures. The four review hits were judged: the one overshoot curve is the card landing on the table and matches the settle in the motion table; the hidden card face is the level-up flip; text fields replace the outline with a pink border; the stale support table was not used.
+
+Seen working in Chromium at 320x568, 375x667 and 390x844. Open: real iPhone touch, keyboard, safe areas and frame rate; VoiceOver; the claude.ai database; twenty or more cards in one hand.
