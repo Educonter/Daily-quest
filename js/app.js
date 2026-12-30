@@ -4,7 +4,7 @@ import {
 } from './rules.js';
 import { empty, openStore } from './store.js';
 import { defaultLook, faceOf, faces, portrait } from './hero.js';
-import { ITEMS, SLOTS, hitFor, hoard, wear, wearing } from './hoard.js';
+import { ITEMS, SLOTS, bonusOf, hitFor, hoard, wear, wearing } from './hoard.js';
 import { epithet, finishedChapters, lineFor, pageFor, pages } from './tale.js';
 import { rollDice } from './dice.js';
 import { cardBack, describe, dragonFocus, dragonPicture, gearPicture, glyph, heroCard, petPicture, picture, prizeCard, questCard, stamp, suitColor, suitStyle, titleClass } from './cards.js';
@@ -133,7 +133,7 @@ const viewSwitch = () => `<button type="button" class="switch" id="switch" data-
 function fight(inner = '') {
   const { dragon } = hoard(state);
   return `<section class="fight" style="${suitStyle(dragon.weak)}" aria-label="${esc(dragon.name)}, ${dragon.left} of ${dragon.max} health, weak to ${ABILITIES[dragon.weak].name}"><img src="${dragonPicture(dragon.number)}" style="${dragonFocus(dragon.number)}" alt="" draggable="false">
-    <p class="foe"><b>${dragon.name}</b><span>Weak to <i>${ABILITIES[dragon.weak].name}</i>${glyph(dragon.weak)}</span></p>${inner}${health(dragon)}</section>`;
+    <p class="foe${dragon.name.length > 17 ? ' long' : ''}"><b>${dragon.name}</b><span>Weak to <i>${ABILITIES[dragon.weak].name}</i>${glyph(dragon.weak)}</span></p>${inner}${health(dragon)}</section>`;
 }
 const health = (d, from = d.left) => `<div class="hp" aria-hidden="true"><span><i style="transform:scaleX(${d.left / d.max});--from:${from / d.max}"></i></span><b>${d.left}</b></div>`;
 
@@ -234,9 +234,9 @@ function heroView(s) {
       <h2>Gear</h2>
       <p class="tip">${won.items.length} of ${Object.keys(ITEMS).length} found. ${won.items.length ? 'Tap a piece to look at it or wear it.' : 'Each dragon you beat drops a piece.'}</p>
       <ul class="bag">${Object.keys(ITEMS).map((id) => (won.items.includes(id)
-        ? `<li><button type="button" id="gear-${id}" data-act="gear" data-id="${id}" class="${on[ITEMS[id].slot] === id ? 'worn' : ''}" aria-label="${ITEMS[id].name}${on[ITEMS[id].slot] === id ? ', worn' : ''}"><img src="${gearPicture(id)}" alt=""></button></li>`
+        ? `<li><button type="button" id="gear-${id}" data-act="gear" data-id="${id}" class="${on[ITEMS[id].slot] === id ? 'worn' : ''}" aria-label="${ITEMS[id].name}, +${bonusOf(state, id)}${on[ITEMS[id].slot] === id ? ', worn' : ''}"><img src="${gearPicture(id)}" alt="">${won.polish[id] ? `<b>+${bonusOf(state, id)}</b>` : ''}</button></li>`
         : `<li class="unknown"><img src="${gearPicture(id)}" alt="Not found yet"></li>`)).join('')}</ul>
-      ${won.slain.length ? `<h2>${plural(won.slain.length, 'dragon')} beaten</h2><ul class="trophies">${won.slain.slice(-12).reverse().map((d) => `<li><img src="${dragonPicture(d.number)}" alt=""><small>${d.name}</small></li>`).join('')}</ul>` : ''}
+      ${won.slain.length ? `<h2>${plural(won.slain.length, 'dragon')} beaten</h2><ul class="trophies">${trophies(won.slain)}</ul>` : ''}
       <h2>${s.points ? `${plural(s.points, 'point')} to spend` : 'Abilities'}</h2>
       <p class="tip">${s.points ? 'Tap an ability to raise it. Every two points add +1 to its rolls.' : `You get a point each level. Training adds ${signed(s.prof)}.`}</p>
       ${abilityList(s, s.points > 0)}
@@ -262,10 +262,21 @@ function petView(pet) {
     <button type="button" class="link" id="name-pet" data-act="name-pet">${pet.name ? 'Rename' : 'Give it a name'}</button></div></article>`;
 }
 
+/** One tile for each kind of dragon, latest first, with how many times it was beaten. */
+function trophies(slain) {
+  const kinds = new Map();
+  for (const d of slain) {
+    const kind = dragonPicture(d.number), n = (kinds.get(kind)?.n ?? 0) + 1;
+    kinds.delete(kind);
+    kinds.set(kind, { n, name: d.name });
+  }
+  return [...kinds].reverse().map(([src, { n, name }]) => `<li><img src="${src}" alt=""><small>${name}${n > 1 ? `, ${n} times` : ''}</small></li>`).join('');
+}
+
 function gearSheet(id) {
   const item = ITEMS[id], on = wearing(state)[item.slot] === id;
   const form = openSheet(item.name, `<div class="gearbig"><img src="${gearPicture(id)}" alt=""></div><p class="story">${item.line}</p>
-    <p class="tip">${SLOTS[item.slot]}. +${item.bonus} to ${ABILITIES[item.ability].name} rolls while worn.</p>
+    <p class="tip">${SLOTS[item.slot]}. +${bonusOf(state, id)} to ${ABILITIES[item.ability].name} rolls while worn.</p>
     <button type="submit" class="primary">${on ? 'Take it off' : 'Wear it'}</button>`);
   form.onsubmit = (e) => { e.preventDefault(); closeSheet(); commit(wear(state, id)); };
 }
@@ -599,7 +610,7 @@ async function completeQuest(id, slot) {
     <p class="gain">+${entry.xp} XP</p>
     <div class="blow" style="${suitStyle(foe.weak)}"><img src="${dragonPicture(foe.number)}" alt=""><div><p><b>${hit.damage} damage</b>${hit.weak ? ' <em>Weak spot!</em>' : ''}</p>${health(hit.slain.length ? { max: foe.max, left: 0 } : foeAfter, foe.left)}<small>${foe.name}${hit.slain.length ? ' is beaten!' : ''}</small></div></div>
     <p class="sum">${kept}${why}</p>${lucky ? `<p class="lucky">${D20}You gain Inspiration</p>` : ''}
-    <button type="button" class="primary" autofocus>${hit.slain.length || hit.items.length ? 'See what you won' : up ? 'Level up' : 'Next card'}</button>`;
+    <button type="button" class="primary" autofocus>${hit.slain.length || hit.items.length || hit.pet ? 'See what you won' : up ? 'Level up' : 'Next card'}</button>`;
   const button = $('.result button', stage);
   if (!wins.length && !todayCards().open.length) button.textContent = 'Finish';
   button.focus({ preventScroll: true });
@@ -618,8 +629,16 @@ function prizes(hit) {
   const slain = [...hit.slain];
   const list = hit.items.map((id) => {
     const item = ITEMS[id], foe = item.gold ? null : slain.shift();
-    return { id, art: prizeCard(gearPicture(id), item.ability, item.name, `+${item.bonus} ${ABILITIES[item.ability].name}`), title: foe ? `${foe} beaten!` : 'You found gold!', text: item.line };
+    return { id, art: prizeCard(gearPicture(id), item.ability, item.name, `+${bonusOf(state, id)} ${ABILITIES[item.ability].name}`), title: foe ? `${foe} beaten!` : 'You found gold!', text: item.line };
   });
+  for (const id of hit.polished) {
+    const item = ITEMS[id], bonus = bonusOf(state, id);
+    list.push({
+      id: wearing(state)[item.slot] === id ? null : id,
+      art: prizeCard(gearPicture(id), item.ability, `${item.name} +${bonus}`, `+${bonus} ${ABILITIES[item.ability].name}`),
+      title: `${slain.shift()} beaten!`, text: 'The elder\u2019s fire made it better.',
+    });
+  }
   const { slain: all } = hoard(state);
   for (const name of slain) {
     const d = all.findLast((x) => x.name === name);
