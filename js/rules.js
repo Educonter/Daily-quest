@@ -51,9 +51,9 @@ export function perksFor(cls) {
   const [main, second] = CLASSES[cls].skills.map((k) => ABILITIES[k].name);
   return [
     { level: 3, name: `${main} advantage`, text: `Roll two dice on ${main} quests and keep the better one.` },
-    { level: 5, name: 'Seasoned gear', text: 'New armour trim for your hero.' },
+    { level: 5, name: 'Seasoned gear', text: 'A silver frame for your hero.' },
     { level: 7, name: 'Keen edge', text: 'A 19 now counts as a critical, like a 20.' },
-    { level: 11, name: `${second} advantage`, text: `Roll two dice on ${second} quests too, and earn a cape.` },
+    { level: 11, name: `${second} advantage`, text: `Roll two dice on ${second} quests too, and earn a gold frame.` },
     { level: 15, name: 'Deadly edge', text: 'An 18 now counts as a critical too.' },
     { level: 17, name: 'Legendary aura', text: 'Your hero glows. Everyone notices.' },
   ];

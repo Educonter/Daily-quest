@@ -1,11 +1,12 @@
 import {
-  ABILITIES, ABILITY_KEYS, CLASSES, DIFFICULTIES, MAX_SCORE, RANKS, addDays, boost, complete, dayKey, doneEntry,
-  editQuest, guessAbility, isDue, parseBackup, perksFor, reopen, sheet as derive, signed, streak,
+  ABILITIES, ABILITY_KEYS, CLASSES, DIFFICULTIES, MAX_SCORE, addDays, boost, canInspire, complete, dayKey, doneEntry,
+  editQuest, guessAbility, inspiration, isDue, parseBackup, perksFor, reopen, sheet as derive, signed,
 } from './rules.js';
 import { empty, openStore } from './store.js';
-import { HAIRS, SKINS, STYLES, defaultLook, portrait } from './hero.js';
+import { defaultLook, faceOf, faces, portrait } from './hero.js';
+import { epithet, finishedChapters, lineFor, pageFor, pages } from './tale.js';
 import { rollDice } from './dice.js';
-import { cardBack, courtCard, describe, glyph, picture, questCard, stamp, suitStyle, titleClass } from './cards.js';
+import { cardBack, describe, glyph, heroCard, picture, questCard, stamp, suitColor, suitStyle, titleClass } from './cards.js';
 import { mountHand } from './hand.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -23,6 +24,7 @@ const ICONS = {
   hand: '<path d="M8.500 4.500l8-2.200 4.300 15.500-8 2.200z"/><path d="M6.800 5.500L3 7.200l5.200 13.300 2.300-1z"/>',
   list: '<path d="M3 5h4v4H3zm7 .500h11v3H10zM3 15h4v4H3zm7 .500h11v3H10z"/>',
   add: '<path d="M10.200 4h3.600v6.200H20v3.600h-6.200V20h-3.600v-6.200H4v-3.600h6.200z"/>',
+  tale: '<path d="M2 5c3.600-1.300 6.700-.9 9 .8V20c-2.300-1.700-5.400-2.100-9-.8zM22 5c-3.600-1.300-6.700-.9-9 .8V20c2.300-1.700 5.400-2.100 9-.8z"/>',
   hero: '<path fill-rule="evenodd" d="M5 1.500h14v21H5zM12 5a3.500 3.500 0 100 7 3.500 3.500 0 000-7zm-5 14h10c0-3.500-2-5.500-5-5.500S7 15.500 7 19z"/>',
 };
 
@@ -34,6 +36,8 @@ let mode = recall('daily-quest-view') === 'list' ? 'list' : 'hand';
 let picked = null; // id of the card at the front of the hand
 let dealt = false;
 let hand = null;
+let armed = false; // Inspiration is laid on the next roll
+let shownPages = 12;
 function recall(key) { try { return localStorage.getItem(key); } catch { return null; } }
 
 // ---- Saving and messages
@@ -82,10 +86,9 @@ const xpBar = (s) => `<div class="xp" role="progressbar" aria-label="Experience"
 
 function topBar(s) {
   const { hero } = state;
-  const n = streak(state, shownDay);
-  return `<header class="top"><button type="button" class="me" data-act="hero" aria-label="Open ${esc(hero.name)}, your hero">${portrait({ cls: hero.cls, look: hero.look, tier: s.tier })}</button>
+  return `<header class="top"><button type="button" class="me" data-act="hero" aria-label="Open ${esc(hero.name)}, your hero">${portrait(hero)}</button>
     <div class="who"><h1>${esc(hero.name)}</h1><p>Level ${s.level} ${CLASSES[hero.cls].name}</p></div>
-    <p class="streak"><b>${n}</b> day streak</p>
+    <button type="button" class="pageno" data-act="tale" aria-label="Page ${pageFor(state, shownDay).number} of your tale"><small>Page</small><b>${pageFor(state, shownDay).number}</b></button>
     <div class="xprow">${xpBar(s)}${s.points ? `<button type="button" class="spend" data-act="hero">Spend ${plural(s.points, 'point')}</button>` : `<span>${xpText(s)}</span>`}</div></header>`;
 }
 
@@ -125,16 +128,23 @@ const todayCards = () => {
 
 const viewSwitch = () => `<button type="button" class="switch" id="switch" data-act="switch" aria-label="${mode === 'hand' ? 'Show as a list' : 'Show as cards'}">${icon(mode === 'hand' ? ICONS.list : ICONS.hand)}</button>`;
 
+const D20 = '<svg class="d20" viewBox="0 0 44 44" aria-hidden="true"><path class="body" d="M22 1.500l18 10.300v20.400L22 42.500 4 32.200V11.800z"/><path class="edge" d="M22 1.500v9M4 11.800l18-1.300 18 1.300M22 10.500L11 29h22zM4 11.800L11 29M40 11.800L33 29M4 32.200L11 29l11 13.500L33 29l7 3.200"/></svg>';
+const token = () => (inspiration(state) ? `<button type="button" class="token" id="token" data-act="inspire" aria-pressed="${armed}" aria-label="Inspiration: roll two dice, keep the better">${D20}</button>` : '');
+
 function listView(s) {
   const { open, done, rest } = todayCards();
   const group = (title, list, due) => (list.length ? `<h3>${title}</h3><ul>${list.map((q) => questRow(q, due)).join('')}</ul>` : '');
-  return `${topBar(s)}<section class="page"><div class="head"><h2>${open.length ? `${plural(open.length, 'card')} to play` : 'Nothing left to play'}</h2>${viewSwitch()}</div>
+  return `${topBar(s)}<section class="page"><div class="head"><h2>${open.length ? `${plural(open.length, 'card')} to play` : 'Nothing left to play'}</h2>${open.length ? token() : ''}${viewSwitch()}</div>
     ${open.length ? `<ul>${open.map((q) => questRow(q)).join('')}</ul>` : `<p class="tip">${done.length ? 'New cards at midnight.' : 'Add a quest to start your hand.'}</p>`}
     ${group('On the table', done, true)}${group('On other days', rest, false)}</section>`;
 }
 
 function tableView(open, done) {
-  if (!done.length) return `<div class="table"><p class="drop">${open.length ? 'Done one? Flick its card up here' : ''}</p></div>`;
+  if (!done.length) {
+    const page = pageFor(state, shownDay);
+    const words = page.rest ?? (state.log.length < 3 ? 'Done one? Flick its card up here' : page.open);
+    return `<div class="table"><p class="drop">${open.length ? words : ''}</p></div>`;
+  }
   return `<div class="table"><ul class="played${open.length ? '' : ' full'}" aria-label="On the table" style="--n:${done.length}">${done.map((q, i) => {
     const e = doneEntry(state, q, shownDay);
     return `<li style="--tilt:${((i * 47) % 13) - 6}deg"><button type="button" id="back-${q.id}" data-act="reopen" data-id="${q.id}" aria-label="Take back ${esc(q.title)}, rolled ${e.die}, ${e.xp} XP">${questCard(q, '', e.die)}</button></li>`;
@@ -148,11 +158,11 @@ function handView(s) {
     const front = open.find((q) => q.id === picked) ?? open[0];
     picked = front.id;
     low = `<div class="hand" role="group" aria-label="Your hand">${open.map((q) => `<button type="button" class="slot" id="slot-${q.id}" aria-label="${esc(describe(q))}">${questCard(q, noteFor(q))}</button>`).join('')}</div>
-      <div class="acts"><span class="count" aria-live="polite"></span><button type="button" class="primary" id="play" data-act="play">Play card</button>${viewSwitch()}</div>`;
+      <div class="acts"><span class="lead">${token()}<span class="count${inspiration(state) ? ' sr' : ''}" aria-live="polite"></span></span><button type="button" class="primary" id="play" data-act="play">Play card</button>${viewSwitch()}</div>`;
   } else {
     const earned = done.reduce((sum, q) => sum + doneEntry(state, q, shownDay).xp, 0);
     low = done.length
-      ? `<div class="over"><h2>Hand played out</h2><p>${earned} XP today. New cards at midnight.</p><button type="button" class="secondary" data-act="new">Take on one more</button>${viewSwitch()}</div>`
+      ? `<div class="over"><h2>Hand played out</h2><p class="story">${pageFor(state, shownDay).close ?? ''}</p><p>${earned} XP today. New cards at midnight.</p><div class="foot"><button type="button" class="quiet" data-act="new">Take on one more</button>${viewSwitch()}</div></div>`
       : `<div class="over">${cardBack()}<h2>${rest.length ? 'No cards today' : 'Your hand is empty'}</h2><p>${rest.length ? `${plural(rest.length, 'quest')} waiting for other days.` : 'Add one thing you want to get done.'}</p><button type="button" class="primary" data-act="new">Make a card</button>${rest.length ? viewSwitch() : ''}</div>`;
   }
   return `<div class="game">${topBar(s)}${tableView(open, done)}${low}</div>`;
@@ -164,7 +174,12 @@ function showFront() {
   const count = $('.count', view);
   if (!count) return;
   count.textContent = `${i + 1} of ${open.length}`;
-  $('#play').setAttribute('aria-label', `Play ${open[i].title}`);
+  const can = canInspire(state, open[i], shownDay), using = armed && can;
+  $('#play').textContent = using ? 'Play with two dice' : 'Play card';
+  $('#play').setAttribute('aria-label', `Play ${open[i].title}${using ? ' with two dice' : ''}`);
+  const coin = $('#token');
+  if (coin) { coin.setAttribute('aria-pressed', using); coin.setAttribute('aria-disabled', !can); }
+  $('.game', view).style.setProperty('--glow', suitColor(open[i].ability));
   view.querySelectorAll('.slot').forEach((slot, n) => { if (n === i) slot.setAttribute('aria-current', 'true'); else slot.removeAttribute('aria-current'); });
 }
 
@@ -198,10 +213,11 @@ function abilityList(s, canBoost) {
 
 function heroView(s) {
   const { hero } = state;
+  const known = epithet(state, shownDay);
   const deeds = state.log.filter((e) => !e.undone).slice().sort((a, b) => b.at - a.at).slice(0, 12);
   const when = (day) => (day === shownDay ? 'Today' : day === addDays(shownDay, -1) ? 'Yesterday'
     : new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(dateOf(day)));
-  return `<header class="herohead">${courtCard(hero, s.level, s.tier)}<h1>${esc(hero.name)}</h1><p>${RANKS[s.tier]} ${CLASSES[hero.cls].name}, level ${s.level}</p>
+  return `<header class="herohead">${heroCard(hero, s.level, s.tier)}<h1${known ? '' : ' class="sr"'}><span class="sr">${esc(hero.name)}</span> ${known ?? ''}</h1><p>Level ${s.level} ${CLASSES[hero.cls].name}</p>
       <div class="xprow">${xpBar(s)}<span>${xpText(s)}</span></div></header>
     <section class="page">
       <h2>${s.points ? `${plural(s.points, 'point')} to spend` : 'Abilities'}</h2>
@@ -215,16 +231,38 @@ function heroView(s) {
     </section>`;
 }
 
+function pageView(page, over) {
+  return `<article class="leaf"><p class="no">Page ${page.number}</p><h3>${page.title}</h3>${page.rest ? `<p class="rest">${page.rest}</p>` : ''}<p>${page.open}</p>
+    ${page.lines.map((l) => `<p class="line"><span class="chip" style="${suitStyle(l.ability)}">${glyph(l.ability)}</span><span><small>${esc(l.quest)}</small>${l.act} <em class="${l.turn}">${l.result}</em></span></p>`).join('')}
+    ${over && page.close ? `<p>${page.close}</p>` : ''}</article>`;
+}
+
+function taleView() {
+  const now = pageFor(state, shownDay), all = pages(state).filter((p) => p.day < shownDay).reverse();
+  const ends = new Map(finishedChapters(state, shownDay).map((c) => [c.number, c]));
+  const list = [now, ...all].slice(0, shownPages);
+  const last = now.lines.at(-1) ?? all[0]?.lines.at(-1);
+  let chapter = 0;
+  return `<header class="talehead"><img src="${picture(last?.ability ?? CLASSES[state.hero.cls].skills[0])}" alt=""><h1>The tale of ${esc(state.hero.name)}</h1></header>
+    <section class="page tale">${list.map((p) => {
+      const turn = p.chapter.number !== chapter, end = ends.get(p.chapter.number);
+      chapter = p.chapter.number;
+      return `${turn ? `<h2><small>Chapter ${p.chapter.number}</small>${p.chapter.title}</h2>${end ? `<p class="ending">${end.ending} They called you ${esc(state.hero.name)} ${end.epithet}.</p>` : ''}` : ''}${pageView(p, p.day < shownDay || !todayCards().open.length)}`;
+    }).join('')}
+    ${all.length + 1 > shownPages ? '<button type="button" class="secondary" data-act="earlier">Show earlier pages</button>' : ''}</section>`;
+}
+
 function render() {
   if (!state.hero) return;
   const focused = document.activeElement !== document.body;
   const s = derive(state);
-  view.innerHTML = tab === 'hero' ? heroView(s) : mode === 'hand' ? handView(s) : listView(s);
+  view.innerHTML = tab === 'hero' ? heroView(s) : tab === 'tale' ? taleView() : mode === 'hand' ? handView(s) : listView(s);
   document.body.classList.toggle('fixed', tab === 'quests' && mode === 'hand');
   wireHand();
   tabs.hidden = false;
   tabs.innerHTML = `
     <button type="button" id="tab-quests" data-act="quests" ${tab === 'quests' ? 'aria-current="page"' : ''}>${icon(ICONS.hand)}Today</button>
+    <button type="button" id="tab-tale" data-act="tale" ${tab === 'tale' ? 'aria-current="page"' : ''}>${icon(ICONS.tale)}Tale</button>
     <button type="button" id="tab-new" class="add" data-act="new">${icon(ICONS.add)}New quest</button>
     <button type="button" id="tab-hero" data-act="hero" ${tab === 'hero' ? 'aria-current="page"' : ''}>${icon(ICONS.hero)}Hero</button>`;
   if (focused) refocus();
@@ -323,31 +361,37 @@ function removeQuest(id) {
   toast('Quest deleted. You keep its XP.', 'Undo', () => commit({ ...state, quests: state.quests.toSpliced(index, 0, q) }));
 }
 
-const swatches = (name, list, value, names) => radios(name, list.map((c, i) => [i, `<span class="sr">${names} ${i + 1}</span>`, `style="--c:${c}"`]), value, 'pick swatches');
+const facePicks = (h) => (faces(h.cls).length < 2 ? '' : `<legend>Portrait</legend>${radios('face', faces(h.cls).map((i) => [i, `${portrait({ cls: h.cls, look: { face: i } })}<span class="sr">Portrait ${i + 1}</span>`]), faceOf(h), 'pick faces')}`);
 function heroFields(h) {
   return `<label class="field" for="h-name">Name</label>
     <input id="h-name" name="name" type="text" maxlength="24" autocomplete="off" enterkeyhint="done" value="${esc(h.name)}" aria-describedby="h-error"><p class="error" id="h-error" role="alert"></p>
-    <fieldset><legend>Class</legend>${radios('cls', Object.entries(CLASSES).map(([k, c]) => [k, `${portrait({ cls: k, look: h.look })}<b>${c.name}</b>`]), h.cls, 'pick classes')}</fieldset>
-    <fieldset><legend>Skin</legend>${swatches('skin', SKINS, h.look.skin, 'Skin tone')}</fieldset>
-    <fieldset><legend>Hair</legend>${radios('style', Object.entries(STYLES).map(([k, n]) => [k, `<b>${n}</b>`]), h.look.style, 'pick seg')}${swatches('hair', HAIRS, h.look.hair, 'Hair colour')}</fieldset>`;
+    <fieldset><legend>Class</legend>${radios('cls', Object.entries(CLASSES).map(([k, c]) => [k, `${portrait({ cls: k, look: k === h.cls ? h.look : defaultLook })}<b>${c.name}</b>`]), h.cls, 'pick classes')}</fieldset>
+    <fieldset id="h-faces">${facePicks(h)}</fieldset>`;
 }
-function readHero(form) {
+function readHero(form, look) {
   const f = new FormData(form);
-  return { name: f.get('name').trim(), cls: f.get('cls'), look: { skin: +f.get('skin'), hair: +f.get('hair'), style: f.get('style') } };
+  return { name: f.get('name').trim(), cls: f.get('cls'), look: { ...look, face: +(f.get('face') ?? 0) } };
 }
 /** Keeps the portrait beside the form in step with it, and hands over a valid hero. */
-function bindHeroForm(form, box, { level, tier }, onDone) {
+function bindHeroForm(form, box, { level, tier }, look, onDone) {
   const paint = () => {
-    const h = readHero(form);
-    box.innerHTML = `${courtCard(h, level, tier)}<p>${CLASSES[h.cls].line} Trained in ${CLASSES[h.cls].skills.map((a) => ABILITIES[a].name).join(' and ')}.</p>`;
-    form.querySelectorAll('.classes label').forEach((l) => { $('svg', l).outerHTML = portrait({ cls: $('input', l).value, look: h.look }); });
+    const h = readHero(form, look);
+    box.innerHTML = `${heroCard(h, level, tier)}<p>${CLASSES[h.cls].line} Trained in ${CLASSES[h.cls].skills.map((a) => ABILITIES[a].name).join(' and ')}.</p>`;
+    $('.classes input:checked + span .portrait', form).outerHTML = portrait(h);
   };
   paint();
-  form.addEventListener('change', (e) => { if (e.target.name !== 'name') paint(); });
+  form.addEventListener('change', (e) => {
+    if (e.target.name === 'cls') {
+      const cls = e.target.value;
+      $('#h-faces', form).innerHTML = facePicks({ cls, look: defaultLook });
+      form.querySelectorAll('.classes label').forEach((l) => { $('.portrait', l).outerHTML = portrait({ cls: $('input', l).value }); });
+    }
+    paint();
+  });
   form.addEventListener('input', () => { $('#h-error').textContent = ''; });
   form.onsubmit = (e) => {
     e.preventDefault();
-    const h = readHero(form);
+    const h = readHero(form, look);
     if (!h.name) { $('#h-error').textContent = 'Give your hero a name first.'; $('#h-name').focus(); return; }
     onDone(h, new FormData(form));
   };
@@ -355,7 +399,7 @@ function bindHeroForm(form, box, { level, tier }, onDone) {
 
 function editHero() {
   const form = openSheet('Edit hero', `<div class="preview"></div>${heroFields(state.hero)}<button type="submit" class="primary">Save hero</button>`);
-  bindHeroForm(form, $('.preview', form), derive(state), (h) => { closeSheet(); commit({ ...state, hero: { ...state.hero, ...h } }); });
+  bindHeroForm(form, $('.preview', form), derive(state), state.hero.look, (h) => { closeSheet(); commit({ ...state, hero: { ...state.hero, ...h } }); });
 }
 
 const STARTERS = [
@@ -375,7 +419,7 @@ function welcome() {
       <button type="submit" class="primary">Deal me in</button>
       <button type="button" class="quiet" data-act="backup">Restore a backup</button></section></form>`;
   const form = $('form', view);
-  bindHeroForm(form, $('.preview', form), { level: 1, tier: 1 }, (h, f) => {
+  bindHeroForm(form, $('.preview', form), { level: 1, tier: 1 }, defaultLook, (h, f) => {
     const quests = f.getAll('starter').map((i) => ({ ...STARTERS[i], id: newId(), repeat: 'daily', days: [] }));
     tab = 'quests';
     commit({ ...state, hero: { ...h, boosts: {} }, quests });
@@ -458,7 +502,9 @@ async function completeQuest(id, slot) {
   const at = open.findIndex((x) => x.id === id);
   picked = (open[at + 1] ?? open[at - 1])?.id ?? null;
   const side = open[at + 1] ? 1 : -1;
-  const { state: next, entry, rerolled } = complete(state, q, shownDay);
+  const { state: next, entry, rerolled } = complete(state, q, shownDay, undefined, undefined, armed);
+  const lucky = inspiration(next) && !inspiration(state);
+  if (entry.inspired) armed = false;
   const after = derive(next);
   commit(next); // saved before the show, so closing the app mid-roll loses nothing
   if (!rerolled) {
@@ -493,13 +539,15 @@ async function completeQuest(id, slot) {
   if (!stage.open) { if (after.level > before.level) levelUp(before, after); return; }
   $('#stage-title', stage).remove();
 
+  const told = lineFor(next, entry);
   const title = { crit: 'Critical success!', success: 'Success!', done: 'Quest done' }[entry.outcome];
   const kept = entry.rolls.length > 1 ? `Rolled ${entry.rolls.join(' and ')}, kept ${entry.die}. ` : '';
   const why = entry.outcome === 'crit' ? 'Double XP.'
     : `${entry.die} ${entry.bonus < 0 ? '\u2212' : '+'} ${Math.abs(entry.bonus)} ${ABILITIES[q.ability].name} = ${entry.total}. ${entry.outcome === 'success' ? `Beats ${entry.dc}` : `Needed ${entry.dc} for a bonus`}.`;
   const up = after.level > before.level;
-  $('.result', stage).innerHTML = `<h2 id="stage-title" class="${entry.outcome}">${title}</h2><p>${kept}${why}</p>
+  $('.result', stage).innerHTML = `<h2 id="stage-title" class="${entry.outcome}">${title}</h2><p class="story">${told.act} <em>${told.result}</em></p>
     <p class="gain">+${entry.xp} XP${entry.extra ? `<small>${entry.extra} bonus</small>` : ''}</p>
+    <p class="sum">${kept}${why}</p>${lucky ? `<p class="lucky">${D20}You gain Inspiration</p>` : ''}
     <button type="button" class="primary" autofocus>${up ? 'Level up' : 'Next card'}</button>`;
   const button = $('.result button', stage);
   if (!up && !todayCards().open.length) button.textContent = 'Finish';
@@ -519,7 +567,7 @@ function levelUp(before, after) {
   let first = true;
   const paint = () => {
     const s = derive(state);
-    stage.innerHTML = `<div class="tray level"><div class="flip${first && !calm.matches ? ' turning' : ''}">${courtCard(hero, s.level, s.tier)}${cardBack()}</div>
+    stage.innerHTML = `<div class="tray level"><div class="flip${first && !calm.matches ? ' turning' : ''}">${heroCard(hero, s.level, s.tier)}${cardBack()}</div>
       <h2 id="stage-title">Level ${s.level}</h2>
       ${perks.map((p) => `<p class="perk"><b>${p.name}</b> ${p.text}</p>`).join('')}
       <p>${s.points ? `${plural(s.points, 'ability point')} to spend. Tap one to raise it.` : 'Your hero grows stronger.'}</p>
@@ -531,6 +579,20 @@ function levelUp(before, after) {
   paint();
   if (!stage.open) stage.showModal();
   stage.repaint = paint;
+}
+
+/** A finished chapter names the hero. Told once, the next time the app opens. */
+function chapterEnd() {
+  const done = finishedChapters(state, shownDay).at(-1);
+  if (!done || done.number <= (state.hero.told ?? 0)) return;
+  commit({ ...state, hero: { ...state.hero, told: done.number } });
+  const s = derive(state);
+  stage.innerHTML = `<div class="tray level"><div class="flip${calm.matches ? '' : ' turning'}">${heroCard(state.hero, s.level, s.tier)}${cardBack()}</div>
+    <h2 id="stage-title"><small>Chapter ${done.number} ends</small>${done.title}</h2><p class="story">${done.ending}</p>
+    <p class="named">They call you ${esc(state.hero.name)} ${done.epithet}.</p>
+    <button type="button" class="primary" data-act="close-stage">Turn the page</button></div>`;
+  stage.repaint = null;
+  stage.showModal();
 }
 
 function raise(k) {
@@ -558,6 +620,18 @@ function reopenQuest(id) {
 const actions = {
   quests: () => go('quests'),
   hero: () => go('hero'),
+  tale: () => { shownPages = 12; go('tale'); },
+  earlier: () => { shownPages += 20; render(); },
+  inspire: () => {
+    const front = mode === 'hand' && state.quests.find((q) => q.id === picked);
+    if (front && !canInspire(state, front, shownDay)) {
+      toast(derive(state).advantage.includes(front.ability) ? 'Already rolls two dice.' : 'This card keeps the roll it had today.');
+      return;
+    }
+    armed = !armed;
+    if (front) showFront(); else $('#token').setAttribute('aria-pressed', armed);
+    if (armed && !front) toast('Inspiration is on your next card.');
+  },
   new: () => questSheet(),
   edit: (id) => questSheet(state.quests.find((q) => q.id === id)),
   complete: (id) => completeQuest(id),
@@ -588,6 +662,7 @@ function checkDay() {
   if (document.hidden || shownDay === today() || stage.open || sheetEl.open) return;
   shownDay = today();
   render();
+  if (state.hero) chapterEnd();
 }
 document.addEventListener('visibilitychange', checkDay);
 setInterval(checkDay, 30000);
@@ -608,7 +683,7 @@ async function start() {
     view.innerHTML = `<div class="empty boot"><h2>Your game did not load</h2><p>Nothing is lost. Check your connection and that you are signed in, then try again.</p><button type="button" class="primary" data-act="retry">Try again</button></div>`;
     return;
   }
-  if (state.hero) render(); else welcome();
+  if (state.hero) { render(); chapterEnd(); } else welcome();
 }
 for (const k of ABILITY_KEYS) new Image().src = picture(k); // so that a new card never shows blank
 start();

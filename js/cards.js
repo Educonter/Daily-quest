@@ -1,6 +1,6 @@
 // Card faces. A suit is an ability; the number of suit marks under the rank is its difficulty.
-import { ABILITIES, CLASSES, DIFFICULTIES } from './rules.js';
-import { portrait } from './hero.js';
+import { ABILITIES, CLASSES, DIFFICULTIES, RANKS } from './rules.js';
+import { painting } from './hero.js';
 
 const INK = '#1d0d26', STOCK = '#fff1f8';
 const SUITS = {
@@ -25,6 +25,7 @@ const GLYPHS = {
   cha: '<path d="M1.500 6l5.500 5 5-8 5 8 5.500-5-2.500 12h-16zM4 20h16v2.500H4z"/>',
 };
 export const glyph = (k) => `<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">${GLYPHS[k]}</svg>`;
+export const suitColor = (k) => SUITS[k].color;
 export const suitStyle = (k) => `--suit:${SUITS[k].color};--on:${SUITS[k].on}`;
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -32,20 +33,24 @@ export const titleClass = (t) => `title${t.length > 52 ? ' tiny' : t.length > 26
 
 export const stamp = (n) => `<svg class="stamp" viewBox="0 0 44 44" aria-hidden="true"><path d="M22 1l18.500 10.500v21L22 43 3.500 32.500v-21z"/><text x="22" y="23.500">${n}</text></svg>`;
 
+// The picture sits in its own frame, so a stamp can hang over the edge of the art without uncovering it.
+const face = (src, rank, title, note, mark = '') => `<span class="art"><span class="pic"><img src="${src}" alt="" draggable="false"></span>
+    <span class="rank">${rank}</span>${mark}</span>
+    <span class="plate"><b class="${titleClass(title)}">${esc(title)}</b><small>${esc(note)}</small></span>`;
+
 export function questCard(q, note = '', die = 0) {
-  return `<span class="card" style="${suitStyle(q.ability)}"><span class="art"><img src="${picture(q.ability)}" alt="" draggable="false">
-    <span class="rank"><b>${DIFFICULTIES[q.difficulty].xp}</b>${range(PIPS[q.difficulty], () => glyph(q.ability))}</span>${die ? stamp(die) : ''}</span>
-    <span class="plate"><b class="${titleClass(q.title)}">${esc(q.title)}</b><small>${esc(note)}</small></span></span>`;
+  const rank = `<b>${DIFFICULTIES[q.difficulty].xp}</b>${range(PIPS[q.difficulty], () => glyph(q.ability))}`;
+  return `<span class="card" style="${suitStyle(q.ability)}">${face(picture(q.ability), rank, q.title, note, die ? stamp(die) : '')}</span>`;
 }
 
-export function courtCard(hero, level, tier) {
-  const [main] = CLASSES[hero.cls].skills;
-  const half = portrait({ cls: hero.cls, look: hero.look, tier });
-  const rank = `<b>${level}</b>${glyph(main)}`;
-  return `<span class="card court tier${tier}" aria-hidden="true"><span class="art"><span class="half">${half}</span><span class="half under">${half}</span>
-    <span class="rank">${rank}</span><span class="rank under">${rank}</span></span></span>`;
+export function heroCard(hero, level, tier) {
+  const { name, skills } = CLASSES[hero.cls];
+  return `<span class="card hero tier${tier}" aria-hidden="true">${face(painting(hero), `<b>${level}</b>${glyph(skills[0])}`, hero.name || 'Your hero', `${RANKS[tier]} ${name}`)}</span>`;
 }
 
-export const cardBack = () => `<span class="card back" aria-hidden="true"><svg viewBox="0 0 150 210"><path fill="#ff9ddb" d="M8 8h134v194H8z"/><g fill="#e377bd">${range(8, (r) => range(5, (c) => `<path d="M${c * 34 + (r % 2) * 17 + 7} ${r * 27 - 6}l14 13.500-14 13.500-14-13.500z"/>`))}</g><path fill="${INK}" d="M75 60l39 22.500v45L75 150l-39-22.500v-45z"/><path fill="none" stroke="#ff9ddb" stroke-width="3" stroke-linejoin="round" d="M75 60v22M36 82.500L75 82l39 .5M75 82l-24 40h48zM36 82.500L51 122M114 82.500L99 122M36 127.500l15-5.500 24 28 24-28 15 5.500"/></svg></span>`;
+export const cardBack = () => `<span class="card back" aria-hidden="true"><svg viewBox="0 0 150 210"><defs><radialGradient id="back-a" cy=".5" r=".75"><stop stop-color="#7a3a72"/><stop offset=".55" stop-color="#3f1d4b"/><stop offset="1" stop-color="#180a21"/></radialGradient><linearGradient id="back-b" x2=".6" y2="1"><stop stop-color="#ffe3f4"/><stop offset=".45" stop-color="#ff9ddb"/><stop offset="1" stop-color="#8f3f7c"/></linearGradient></defs>
+  <path fill="url(#back-a)" d="M0 0h150v210H0z"/><g fill="none" stroke="url(#back-b)" stroke-linejoin="round"><path stroke-width="2.500" d="M20 9h110l11 11v170l-11 11H20L9 190V20z"/><path stroke-width="1" d="M23 15h104l8 8v164l-8 8H23l-8-8V23z"/>
+  <g opacity=".5" stroke-width="1.200">${range(24, (i) => `<path d="M75 ${i % 2 ? 40 : 28}V52" transform="rotate(${i * 15} 75 105)"/>`)}</g></g>
+  <path fill="#1d0d26" stroke="url(#back-b)" stroke-width="3" stroke-linejoin="round" d="M75 60l39 22.500v45L75 150l-39-22.500v-45z"/><path fill="url(#back-b)" d="M75 82l24 40H51z"/><path fill="none" stroke="url(#back-b)" stroke-width="2" stroke-linejoin="round" d="M75 60v22M36 82.500L75 82l39 .5M36 82.500L51 122M114 82.500L99 122M36 127.500l15-5.500 24 28 24-28 15 5.500"/></svg></span>`;
 
 export const describe = (q) => `${q.title}. ${ABILITIES[q.ability].name}, ${DIFFICULTIES[q.difficulty].name}, ${DIFFICULTIES[q.difficulty].xp} XP`;
