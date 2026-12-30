@@ -135,19 +135,42 @@ export function judge(rolls, bonus, difficulty, critAt) {
 }
 
 /**
+ * Whether the hero holds Inspiration. A natural 1 earns it, one at a time; an inspired roll spends it.
+ * It follows the dice, not the quest: a card taken back keeps its roll, so it keeps what that roll
+ * earned or spent, and playing it again neither earns nor spends twice.
+ */
+export function inspiration(state) {
+  let held = false;
+  const when = (e) => e.first ?? e.at;
+  for (const e of [...state.log].sort((a, b) => when(a) - when(b))) {
+    if (e.inspired) held = false;
+    if (e.die === 1) held = true;
+  }
+  return held;
+}
+
+/** Inspiration gives a second die, so it does nothing for a quest that already rolls two or was already rolled today. */
+export const canInspire = (state, quest, day) => inspiration(state)
+  && !sheet(state).advantage.includes(quest.ability) && !entryFor(state, quest.id, day);
+
+/**
  * Complete a quest. Returns { state, entry, rerolled }.
  * Reopening and completing again on the same day keeps the first roll, so there is no fishing for a 20.
+ * `inspire` spends Inspiration on this roll; it is ignored when canInspire says no.
  */
-export function complete(state, quest, day, rng = Math.random, now = Date.now()) {
+export function complete(state, quest, day, rng = Math.random, now = Date.now(), inspire = false) {
   const old = entryFor(state, quest.id, day);
   if (old && !old.undone) return { state, entry: old, rerolled: false };
   const s = sheet(state);
   const roll = () => 1 + Math.floor(rng() * 20);
-  const rolls = old ? old.rolls : s.advantage.includes(quest.ability) ? [roll(), roll()] : [roll()];
+  const inspired = old ? !!old.inspired : inspire && canInspire(state, quest, day);
+  const rolls = old ? old.rolls : inspired || s.advantage.includes(quest.ability) ? [roll(), roll()] : [roll()];
   const entry = {
     id: old ? old.id : `${day}-${quest.id}`,
     quest: quest.id, title: quest.title, ability: quest.ability, difficulty: quest.difficulty,
     day, at: now, rolls, undone: false,
+    ...(old && { first: old.first ?? old.at }), // when the dice really fell
+    ...(inspired && { inspired }),
     ...judge(rolls, s.bonus[quest.ability], quest.difficulty, s.critAt),
   };
   const log = old ? state.log.map((e) => (e === old ? entry : e)) : [...state.log, entry];

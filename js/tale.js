@@ -1,0 +1,462 @@
+// The tale. Pure functions over the saved log: no DOM, no clock, no storage.
+// Each finished quest adds one line to the day's page: its ability is how the hero acts, its roll is
+// how that goes. Nothing here is saved, so taking a card back takes its line back too.
+
+import { ABILITY_KEYS } from './rules.js';
+
+export const PAGES_PER_CHAPTER = 5;
+
+// A scene: where the day finds you, one way to act per ability, and how the page closes.
+const CHAPTERS = [
+  {
+    title: 'The Road Nobody Mends',
+    scenes: [
+      {
+        title: 'The Gate at Low Hallow',
+        open: 'The town gate has been stuck since spring. Everyone has got used to climbing over it.',
+        str: 'You put your shoulder to the gate.',
+        dex: 'You pick the rust out of the hinge with a hairpin.',
+        con: 'You stand in the rain and work the gate back and forth, an inch at a time.',
+        int: 'You sketch the hinge and find the part that was put on backwards.',
+        wis: 'You sit and watch which way the gate wants to lean.',
+        cha: 'You talk four neighbours into pushing at once.',
+        good: 'By dusk the gate swings. A child opens and shuts it forty times.',
+        rough: 'By dusk the gate opens far enough for a thin person. It is a start.',
+      },
+      {
+        title: 'The Toll Bridge',
+        open: 'A troll keeps the bridge. The sign says ONE COIN, OR SOMETHING INTERESTING.',
+        str: 'You offer to carry the toll chest, troll and all.',
+        dex: 'You walk the handrail from one bank to the other.',
+        con: 'You agree to hold your breath for as long as the troll can.',
+        int: 'You point out that the sign is missing a comma.',
+        wis: 'You ask the troll how long it has been since anyone stayed to talk.',
+        cha: 'You tell the one about the bishop and the goose.',
+        good: 'The troll waves you over and gives you a coin instead.',
+        rough: 'The troll lets you across so that you will stop. You are across.',
+      },
+      {
+        title: 'Rain Without a Roof',
+        open: 'The inn on the map turns out to be a drawing of an inn.',
+        str: 'You drag fallen branches into something like a wall.',
+        dex: 'You knot your cloak between two birches.',
+        con: 'You walk through the wet until you are warm.',
+        int: 'You work out where the old mill must have stood.',
+        wis: 'You stop, and listen for the place the rain is not landing.',
+        cha: 'You share your bread with a tinker who knows these woods.',
+        good: 'You sleep dry. In the morning the real inn is just over the hill.',
+        rough: 'You sleep damp, with your boots inside your shirt. Morning comes anyway.',
+      },
+      {
+        title: 'The Unhelpful Signpost',
+        open: 'Four roads meet here, and all four arms of the signpost say HOME.',
+        str: 'You pull up the post to read the end that was buried.',
+        dex: 'You climb it and look out from the top.',
+        con: 'You try the longest road first, to be done with it.',
+        int: 'You compare the moss on each arm.',
+        wis: 'You ask yourself which one you were hoping for.',
+        cha: 'You flag down the post rider and trade gossip for directions.',
+        good: 'You take the right road, and scratch an arrow for whoever comes next.',
+        rough: 'You take the wrong road, and it has better blackberries.',
+      },
+      {
+        title: 'The Mender',
+        open: 'At the end of the road an old woman is laying stones. She has been mending it alone for thirty years.',
+        str: 'You lift the stones she has been saving for someone with a back.',
+        dex: 'You fit the small pieces that fill the gaps.',
+        con: 'You keep pace with her until the light goes.',
+        int: 'You show her how to drain the ditch so the frost cannot lift the road.',
+        wis: 'You ask why she started, and let the answer take its time.',
+        cha: 'You walk back to the village and return with half of it.',
+        good: 'She gives you her second-best hammer. The road is a mile longer than it was.',
+        rough: 'She fixes your stones without a word, and saves you a seat at supper.',
+      },
+    ],
+    endings: {
+      str: 'They say a stranger came through and moved what would not move.',
+      dex: 'They say a stranger came through, and small broken things stopped being broken.',
+      con: 'They say a stranger came through and simply did not stop.',
+      int: 'They say a stranger came through and left the ditches running the right way.',
+      wis: 'They say a stranger came through and listened to the whole answer.',
+      cha: 'They say a stranger came through, and nobody has mended that road alone since.',
+    },
+  },
+  {
+    title: 'A Lamp in the Marsh',
+    scenes: [
+      {
+        title: 'Wet Feet',
+        open: 'Out in the marsh a single lamp is lit. No one in the village will say who lights it.',
+        str: 'You haul a sunken punt out of the reeds.',
+        dex: 'You go from tussock to tussock without wetting a heel.',
+        con: 'You wade. It is cold, and then it is only wet.',
+        int: 'You mark each safe step on the back of a letter.',
+        wis: 'You wait for the herons to show you where it is shallow.',
+        cha: 'You get the eel-catcher to admit that there is a path.',
+        good: 'You make camp on dry ground, with the lamp a little nearer.',
+        rough: 'You make camp on ground that is mostly ground. The lamp is a little nearer.',
+      },
+      {
+        title: 'The Frog Court',
+        open: 'You have walked into a trial. The frogs would like to know how you plead.',
+        str: 'You lift the judge onto a taller log, where everyone can see her.',
+        dex: 'You catch the evidence before it hops away.',
+        con: 'You sit through the opening statement. All of it.',
+        int: 'You cite a case from the Year of Two Ponds.',
+        wis: 'You plead guilty to trespassing and nothing else.',
+        cha: 'You compliment the jury on its singing.',
+        good: 'You are found innocent, and also Duke of a small pond.',
+        rough: 'You are sentenced to one fly. You manage it.',
+      },
+      {
+        title: 'What the Fog Says',
+        open: 'The fog talks in the voice of everything you have been putting off.',
+        str: 'You pick one voice and walk straight through it.',
+        dex: 'You tie a thread to a willow and let it out behind you.',
+        con: 'You keep walking while it talks.',
+        int: 'You write down what it says. It is a shorter list than it sounded.',
+        wis: 'You let it finish.',
+        cha: 'You talk back, politely, by name.',
+        good: 'The fog runs out of things to say and goes home.',
+        rough: 'The fog follows you, muttering, but it is behind you now.',
+      },
+      {
+        title: 'The Sunken Bell',
+        open: 'Under the black water something rings the hour, a little late.',
+        str: 'You take the rope and pull.',
+        dex: 'You dive, and feel for the knot in the dark.',
+        con: 'You go down four times, and then once more.',
+        int: 'You count the strokes and work out what is slowing it.',
+        wis: 'You ask whether it wants to come up.',
+        cha: 'You sing the hour back to it.',
+        good: 'The bell comes up green and streaming, and strikes on time.',
+        rough: 'The bell stays down, but it knows now that someone heard it.',
+      },
+      {
+        title: 'The Lamplighter',
+        open: 'The lamp is kept by a boy of nine, who took over when his grandfather got tired.',
+        str: 'You split enough wood for a winter.',
+        dex: 'You trim the wick and mend the cracked pane.',
+        con: 'You take the night watch, so that he can sleep through one.',
+        int: 'You teach him the trick with the mirror that doubles the light.',
+        wis: 'You sit up with him, and do not tell him he is brave until he asks.',
+        cha: 'You write to the village, and you do not leave out a word.',
+        good: 'In the morning there are eleven people on the path, carrying oil.',
+        rough: 'In the morning there is one person on the path. It is his aunt. It is enough.',
+      },
+    ],
+    endings: {
+      str: 'The woodpile lasted until May.',
+      dex: 'The pane you mended is the only one that has never cracked again.',
+      con: 'He slept eleven hours. He still talks about it.',
+      int: 'Sailors have begun to put the lamp on their maps.',
+      wis: 'He asked. You told him.',
+      cha: 'The letter is pinned up in the village hall, and people straighten it when they pass.',
+    },
+  },
+  {
+    title: 'The Mountain\u2019s Good Side',
+    scenes: [
+      {
+        title: 'Base Camp',
+        open: 'The mountain has never let anyone up. It is said to be shy about its north face.',
+        str: 'You take the heavy pack, and then the other heavy pack.',
+        dex: 'You check every buckle and restitch the one that was lying.',
+        con: 'You climb to the first ledge and back, just to tell your legs.',
+        int: 'You read the only guidebook. Its last chapter is blank.',
+        wis: 'You say good morning to the mountain and leave it at that.',
+        cha: 'You persuade the goatherd to lend you the clever goat.',
+        good: 'You turn in early. High up, a door-sized piece of cloud moves aside.',
+        rough: 'You turn in late, and the goat has eaten the map. The goat seems to know the way.',
+      },
+      {
+        title: 'The Stair of Excuses',
+        open: 'Each step is carved with a reason to turn back. Some of them are quite good.',
+        str: 'You take the steps two at a time.',
+        dex: 'You go up the banister.',
+        con: 'You take one step, and then one step.',
+        int: 'You find the step where two reasons contradict each other.',
+        wis: 'You read each reason, nod, and step on it.',
+        cha: 'You read them aloud to the goat in a silly voice.',
+        good: 'At the top the last step is blank. You leave it that way.',
+        rough: 'You stop halfway. Halfway has a bench, and a view.',
+      },
+      {
+        title: 'The Echo',
+        open: 'You shout hello across the gorge. The echo says, \u201cWho\u2019s asking?\u201d',
+        str: 'You roll a boulder in for a bridge.',
+        dex: 'You throw the rope and it catches on the first pine.',
+        con: 'You take the long way round, down and up again.',
+        int: 'You ask it a question whose echo is also its answer.',
+        wis: 'You tell it the truth. It takes a while.',
+        cha: 'You ask how its day has been.',
+        good: 'The echo walks with you to the far side, a step behind.',
+        rough: 'The echo gets your name wrong, but fondly.',
+      },
+      {
+        title: 'Snow in the Notebook',
+        open: 'The storm comes in sideways. You have one dry match and a page of plans.',
+        str: 'You dig.',
+        dex: 'You cup the match and do not breathe.',
+        con: 'You stamp out a circle and keep stamping.',
+        int: 'You remember that snow is mostly air, and build with it.',
+        wis: 'You put the plans away and look after your hands.',
+        cha: 'You tell the goat your life story, to keep you both awake.',
+        good: 'It clears at dawn. You were forty steps from the top.',
+        rough: 'It clears at noon. You were forty steps from the top the whole time.',
+      },
+      {
+        title: 'The North Face',
+        open: 'So this is what the mountain was hiding: a garden. It was worried people would say it was small.',
+        str: 'You carry up good soil from below the snow line.',
+        dex: 'You prop the bent seedlings with hairpins.',
+        con: 'You weed until you find the edges.',
+        int: 'You learn the name of every single flower.',
+        wis: 'You say nothing for an hour, and mean it.',
+        cha: 'You tell the mountain exactly what you like about it.',
+        good: 'The mountain goes pink, all the way up. You had put it down to the sunset.',
+        rough: 'You step on one flower. The mountain says it has others.',
+      },
+    ],
+    endings: {
+      str: 'There is a new bed on the north face, in soil from somewhere warmer.',
+      dex: 'The seedlings are straight now. No one can work out about the hairpins.',
+      con: 'The garden has edges again.',
+      int: 'You could still recite them all, if anyone asked. The goat has asked.',
+      wis: 'The mountain has mentioned you, since, to other mountains.',
+      cha: 'It lets people up on Sundays now.',
+    },
+  },
+  {
+    title: 'The King Who Lost Tuesday',
+    scenes: [
+      {
+        title: 'A Royal Notice',
+        open: 'MISSING, says the poster. ONE TUESDAY. LAST SEEN BEFORE WEDNESDAY. REWARD.',
+        str: 'You push to the front of the crowd to read the small print.',
+        dex: 'You slip in through the kitchens.',
+        con: 'You queue with everyone else, all day.',
+        int: 'You check the palace accounts and find six days a week.',
+        wis: 'You ask the guard what he remembers about Mondays.',
+        cha: 'You introduce yourself as the expert.',
+        good: 'The king shakes your hand, and then checks what day it is.',
+        rough: 'The king thinks you are the piano tuner. You are in, at any rate.',
+      },
+      {
+        title: 'The Clock Room',
+        open: 'There are nine hundred clocks, and every one of them is sure.',
+        str: 'You move the tallest clock. There is a draught behind it.',
+        dex: 'You open one up and ease out a single grey hair.',
+        con: 'You wind all nine hundred.',
+        int: 'You listen for the one that skips.',
+        wis: 'You notice that nobody has ever sat in the chair by the window.',
+        cha: 'You get the clockmaker talking about his mother.',
+        good: 'Behind the ticking you find a small door with a 2 on it.',
+        rough: 'Every cuckoo goes off at once. One of them drops a key.',
+      },
+      {
+        title: 'The Garden of Later',
+        open: 'Here is everything anyone meant to do, growing wild. The brambles are mostly letters.',
+        str: 'You clear a path with your arms.',
+        dex: 'You untangle one stem without snapping it.',
+        con: 'You do one row. Then you do the next row.',
+        int: 'You sort it: now, soon, never. Never is a relief.',
+        wis: 'You find the one with your name on it, and read it.',
+        cha: 'You call out, and three gardeners put down their excuses.',
+        good: 'There is a bench under there. There was a bench all along.',
+        rough: 'You come out scratched, holding one letter. You post it.',
+      },
+      {
+        title: 'Wednesday Objects',
+        open: 'Wednesday has got used to coming second, and is standing in the corridor with its arms folded.',
+        str: 'You do not push. You do not budge, either.',
+        dex: 'You are past it before it has finished folding its arms.',
+        con: 'You wait it out. Wednesdays do end.',
+        int: 'You explain, with a diagram, what it means to be the middle.',
+        wis: 'You ask what it is afraid of.',
+        cha: 'You tell Wednesday that it was always your favourite.',
+        good: 'Wednesday steps aside, and holds the door.',
+        rough: 'Wednesday sulks along behind you. It will come round by Thursday.',
+      },
+      {
+        title: 'Tuesday',
+        open: 'You find it in a back room with the curtains drawn. Nothing ever happened on it, it says. No one would mind.',
+        str: 'You open the curtains, which have not been opened in years.',
+        dex: 'You make it a paper crown out of the reward poster.',
+        con: 'You stay the whole day, morning to night.',
+        int: 'You read it a list of what has happened on Tuesdays. It is long.',
+        wis: 'You tell it that most of a life is Tuesdays.',
+        cha: 'You throw it a party, with whoever is in the corridor.',
+        good: 'Tuesday comes home. The king cries, and then asks what is for lunch.',
+        rough: 'Tuesday says it will think about it. The next morning, there it is.',
+      },
+    ],
+    endings: {
+      str: 'The curtains stay open now. It turns out the room faces east.',
+      dex: 'Tuesday wears the crown, a little crooked, once a week.',
+      con: 'You were there for all of it. Almost no one can say that about a Tuesday.',
+      int: 'The list is kept in the royal library, and it is still being added to.',
+      wis: 'The king had it carved over the door, and pretends that he said it.',
+      cha: 'They hold the party every week. That is how weeks work.',
+    },
+  },
+];
+
+// Used when an ability comes up again on the same page.
+const AGAIN = {
+  str: ['You put your back into it.', 'You take the heavy end.', 'You roll up your sleeves and lean.', 'You lift, and mean it.'],
+  dex: ['You find the small, careful way.', 'You let your hands think.', 'You move quickly, and then very slowly.', 'You try it from an odd angle.'],
+  con: ['You keep going.', 'You breathe, and carry on.', 'You do it the long way, on purpose.', 'You outlast it.'],
+  int: ['You stop and work it out on paper.', 'You remember something you read once.', 'You ask a better question.', 'You take it apart in your head first.'],
+  wis: ['You wait a moment longer than is comfortable.', 'You notice what is not being said.', 'You choose the quiet way.', 'You look again, properly this time.'],
+  cha: ['You ask for help, and mean it.', 'You make somebody laugh.', 'You say the kind thing out loud.', 'You bring someone with you.'],
+};
+
+const TURNS = {
+  fumble: [
+    'It goes wrong in a way people will ask you to tell again.',
+    'Something falls. Then something else falls. Then a pause, and a hat.',
+    'You will leave this part out when you tell it. No, you will not.',
+    'It could not have gone worse, and you are strangely cheerful.',
+  ],
+  done: [
+    'It takes three tries.',
+    'It is not elegant. It is done.',
+    'It nearly goes sideways, and then it does not.',
+    'It costs you a button and some dignity.',
+    'It half works. Half is more than there was.',
+    'Nobody would call it graceful. Nobody was looking.',
+    'It is slower than you hoped, and it holds.',
+  ],
+  success: [
+    'It works.',
+    'It goes better than you had planned for.',
+    'You make it look easy.',
+    'Something gives, in the good way.',
+    'It is exactly the right thing to do.',
+    'Someone, somewhere, nods.',
+    'You allow yourself a small smile.',
+  ],
+  crit: [
+    'They will sing about this. Badly, but they will sing.',
+    'For one moment the whole world lines up behind you.',
+    'It goes so well that you look round to see who did it.',
+    'Even the crows stop to watch.',
+  ],
+};
+
+// The hero's name for a finished chapter, by the ability played most. It grows with each win.
+const EPITHETS = {
+  str: ['the Stubborn', 'the Unbudging', 'Gatebreaker', 'the Mountain'],
+  dex: ['Quickhand', 'the Deft', 'Threadneedle', 'the Uncatchable'],
+  con: ['the Unhurried', 'the Tireless', 'Longroad', 'the Everlasting'],
+  int: ['the Curious', 'Inkfinger', 'the Well-Read', 'the Lantern'],
+  wis: ['the Listening', 'the Patient', 'Stillwater', 'the Quiet Bell'],
+  cha: ['the Welcome', 'Silvertongue', 'the Beloved', 'Hearthkeeper'],
+};
+
+/** What the roll means in the story. A bare 1 is a fumble even when the bonus carries it. */
+export const turnOf = (entry) => (entry.outcome === 'crit' ? 'crit' : entry.die === 1 ? 'fumble' : entry.outcome === 'success' ? 'success' : 'done');
+
+// Same text for the same entry every time, on every device.
+function hash(text) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+function pick(list, seed, used) {
+  const start = hash(seed) % list.length;
+  for (let i = 0; i < list.length; i++) {
+    const text = list[(start + i) % list.length];
+    if (!used.has(text)) { used.add(text); return text; }
+  }
+  return list[start];
+}
+
+const live = (state) => state.log.filter((e) => !e.undone);
+const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00Z`) - Date.parse(`${a}T00:00Z`)) / 864e5);
+
+function byDay(state) {
+  const days = new Map();
+  for (const e of [...live(state)].sort((a, b) => a.at - b.at)) days.set(e.day, [...(days.get(e.day) || []), e]);
+  return new Map([...days].sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+function buildPage(day, index, entries, previousDay) {
+  const chapterIndex = Math.floor(index / PAGES_PER_CHAPTER);
+  const chapter = CHAPTERS[chapterIndex % CHAPTERS.length];
+  const scene = chapter.scenes[index % PAGES_PER_CHAPTER];
+  const used = new Set();
+  const seen = new Set();
+  const lines = entries.map((e) => {
+    const act = seen.has(e.ability) ? pick(AGAIN[e.ability], e.id, used) : scene[e.ability];
+    seen.add(e.ability);
+    const turn = turnOf(e);
+    return { id: e.id, quest: e.title, ability: e.ability, turn, act, result: pick(TURNS[turn], `${e.id}${e.die}`, used) };
+  });
+  const good = lines.filter((l) => l.turn === 'success' || l.turn === 'crit').length;
+  const away = previousDay ? daysBetween(previousDay, day) - 1 : 0;
+  return {
+    day,
+    number: index + 1,
+    chapter: { number: chapterIndex + 1, title: chapter.title },
+    title: scene.title,
+    rest: away < 1 ? null : away === 1 ? 'You rested a day by the fire. The road waited.' : `You rested ${away} days by the fire. The road waited.`,
+    open: scene.open,
+    lines,
+    close: lines.length === 0 ? null : good * 2 >= lines.length ? scene.good : scene.rough,
+  };
+}
+
+/** Every page written so far, oldest first. A day with nothing finished has no page. */
+export function pages(state) {
+  let previous = null;
+  return [...byDay(state)].map(([day, entries], i) => {
+    const page = buildPage(day, i, entries, previous);
+    previous = day;
+    return page;
+  });
+}
+
+/** The page for one day, also before its first line is written. `close` is for when the day is over. */
+export function pageFor(state, day) {
+  const written = pages(state);
+  const found = written.find((p) => p.day === day);
+  if (found) return found;
+  const earlier = written.filter((p) => p.day < day);
+  return buildPage(day, earlier.length, [], earlier.at(-1)?.day ?? null);
+}
+
+/** The line a finished quest wrote, or null once it is taken back. */
+export const lineFor = (state, entry) => pageFor(state, entry.day).lines.find((l) => l.id === entry.id) ?? null;
+
+/**
+ * Chapters whose last page is written, oldest first, each with the name it gave the hero.
+ * Pass today to leave out a chapter whose last page can still change.
+ */
+export function finishedChapters(state, today = null) {
+  const all = pages(state);
+  const wins = Object.fromEntries(ABILITY_KEYS.map((k) => [k, 0]));
+  const done = [];
+  for (let i = 0; i + PAGES_PER_CHAPTER <= all.length; i += PAGES_PER_CHAPTER) {
+    const own = all.slice(i, i + PAGES_PER_CHAPTER);
+    if (today && own.at(-1).day >= today) break;
+    const played = own.flatMap((p) => p.lines.map((l) => l.ability));
+    const count = (k) => played.filter((a) => a === k).length;
+    // On a tie, the ability played last wins.
+    const top = ABILITY_KEYS.reduce((best, k) => (count(k) > count(best) || (count(k) === count(best) && played.lastIndexOf(k) > played.lastIndexOf(best)) ? k : best));
+    const names = EPITHETS[top];
+    done.push({
+      ...own[0].chapter,
+      ability: top,
+      epithet: names[Math.min(wins[top]++, names.length - 1)],
+      ending: CHAPTERS[(i / PAGES_PER_CHAPTER) % CHAPTERS.length].endings[top],
+    });
+  }
+  return done;
+}
+
+/** The name the hero goes by now, such as 'the Stubborn', or null before the first chapter ends. */
+export const epithet = (state, today = null) => finishedChapters(state, today).at(-1)?.epithet ?? null;
+
+export const _content = { CHAPTERS, AGAIN, TURNS, EPITHETS };
