@@ -96,6 +96,12 @@ export function dayKey(date) {
   const p = (n) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
 }
+export const DAY_STARTS = 4; // hours after midnight, so that a late evening still counts as the same day
+export function gameDay(date) {
+  const d = new Date(date);
+  if (d.getHours() < DAY_STARTS) d.setDate(d.getDate() - 1);
+  return dayKey(d);
+}
 const noon = (day) => new Date(`${day}T12:00:00`);
 export const weekday = (day) => noon(day).getDay();
 export function addDays(day, n) {
@@ -215,14 +221,15 @@ const GUESSES = [
 export const guessAbility = (title) => GUESSES.find(([, re]) => re.test(title))?.[0] ?? null;
 
 /** Accept only a well-formed save, so that a bad paste cannot break the app. */
+const known = (table, key) => typeof key === 'string' && Object.hasOwn(table, key);
 export function parseBackup(text) {
   let s;
   try { s = JSON.parse(text); } catch { return null; }
-  const ok = s && s.v === 1 && s.hero && typeof s.hero.name === 'string' && CLASSES[s.hero.cls]
+  const ok = s && s.v === 1 && s.hero && typeof s.hero.name === 'string' && known(CLASSES, s.hero.cls)
     && Array.isArray(s.quests) && Array.isArray(s.log)
-    && s.quests.every((q) => q && /^[\w-]+$/.test(q.id) && typeof q.title === 'string' && ABILITIES[q.ability] && DIFFICULTIES[q.difficulty]
+    && s.quests.every((q) => q && /^[\w-]+$/.test(q.id) && typeof q.title === 'string' && known(ABILITIES, q.ability) && known(DIFFICULTIES, q.difficulty)
       && ['daily', 'days', 'once'].includes(q.repeat) && Array.isArray(q.days))
     && s.log.every((e) => e && /^[\w-]+$/.test(e.id) && typeof e.title === 'string' && Number.isFinite(e.xp) && Number.isFinite(e.die)
-      && Array.isArray(e.rolls) && e.rolls.length > 0 && e.rolls.every(Number.isFinite) && ABILITIES[e.ability] && /^\d{4}-\d\d-\d\d$/.test(e.day));
+      && Array.isArray(e.rolls) && e.rolls.length > 0 && e.rolls.every(Number.isFinite) && known(ABILITIES, e.ability) && /^\d{4}-\d\d-\d\d$/.test(e.day));
   return ok ? { v: 1, hero: { ...s.hero, look: { skin: 2, hair: 0, style: 'short', ...s.hero.look }, boosts: { ...s.hero.boosts } }, quests: s.quests, log: s.log } : null;
 }
