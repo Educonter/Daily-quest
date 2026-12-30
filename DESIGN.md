@@ -45,6 +45,7 @@ Cards lift off the table with one soft shadow. Nothing else casts one.
 **Card.** 15em by 21em, sized by font-size alone. An enamel rim in the suit's colour, the painting, and a dark nameplate under a line and a diamond stud. A swallow-tailed banner hangs from the top left with the quest's XP; one suit mark on it is easy, two medium, three hard.
 **Hero card.** The same card with a metal rim: iron, then silver at level 5, gold at 11, gold with a glow at 17. The banner shows the level.
 **Dragon.** Fills the space above the hand. Its health bar takes the colour of the ability that hurts it most. Played cards lie in front of it, each stamped with its roll. Tap one to take it back.
+**Trick.** A pale gold spark (#ffd98a) means the dragon's trick of the day: beside its name, on cards that would set it off, and on the result.
 **Gear.** Four slots around the hero card, and a bag of sixteen tiles. Pieces not found yet show as dim shapes.
 **Prize.** One screen for each thing won, on a card that turns over.
 **Ability track.** Twenty notches, filled to the score.

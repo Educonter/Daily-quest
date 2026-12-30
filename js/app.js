@@ -4,10 +4,13 @@ import {
 } from './rules.js';
 import { empty, openStore } from './store.js';
 import { defaultLook, faceOf, faces, portrait } from './hero.js';
-import { ITEMS, SLOTS, bonusOf, hitFor, hoard, wear, wearing } from './hoard.js';
+import { ITEMS, SLOTS, bonusOf, hitFor, hoard, setsOffTrick, wear, wearing } from './hoard.js';
+import { trickFor } from './tricks.js';
+import { CHORES, hasChore } from './chores.js';
+import { play, setSound, soundOn, wakeSound } from './sound.js';
 import { epithet, finishedChapters, lineFor, pageFor, pages } from './tale.js';
 import { rollDice } from './dice.js';
-import { cardBack, describe, dragonFocus, dragonPicture, gearPicture, glyph, heroCard, petPicture, picture, prizeCard, questCard, stamp, suitColor, suitStyle, titleClass } from './cards.js';
+import { cardBack, describe, dragonFocus, dragonPicture, gearPicture, glyph, heroCard, petPicture, picture, prizeCard, questCard, spark, stamp, suitColor, suitStyle, titleClass } from './cards.js';
 import { mountHand } from './hand.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -108,13 +111,14 @@ function questRow(q, due = true) {
   const meta = e
     ? `${{ crit: 'Critical!', success: 'Success!', done: 'Done' }[e.outcome]} +${e.xp} XP`
     : `${DIFFICULTIES[q.difficulty].name}, ${DIFFICULTIES[q.difficulty].xp} XP. ${repeatText(q)}`;
+  const sets = due && !e && setsOffTrick(state, q.ability, shownDay);
   const roll = !due ? '' : e
     ? `<button type="button" class="again" id="roll-${q.id}" data-act="reopen" data-id="${q.id}" aria-label="Take back ${esc(q.title)}, rolled ${e.die}">${stamp(e.die)}</button>`
     : `<button type="button" class="play" id="roll-${q.id}" data-act="complete" data-id="${q.id}" aria-label="Play ${esc(q.title)}">Play</button>`;
   return `<li class="quest${e ? ' done' : ''}">
     <button type="button" class="open" id="open-${q.id}" data-act="edit" data-id="${q.id}">
       <span class="chip" style="${suitStyle(q.ability)}">${glyph(q.ability)}</span><span class="sr">${ABILITIES[q.ability].name}.</span>
-      <span class="text"><b>${esc(q.title)}</b><small>${meta}</small></span>
+      <span class="text"><b>${esc(q.title)}</b><small>${meta}</small>${sets ? `<small class="setsoff">${spark}Sets off the trick</small>` : ''}</span>
     </button>${roll}</li>`;
 }
 
@@ -143,18 +147,20 @@ const token = () => (inspiration(state) ? `<button type="button" class="token" i
 function listView(s) {
   const { open, done, rest } = todayCards();
   const group = (title, list, due) => (list.length ? `<h3>${title}</h3><ul>${list.map((q) => questRow(q, due)).join('')}</ul>` : '');
-  return `${topBar(s)}<section class="page">${fight()}<div class="head"><h2>${open.length ? `${plural(open.length, 'card')} to play` : 'Nothing left to play'}</h2>${open.length ? token() : ''}${viewSwitch()}</div>
+  return `${topBar(s)}<section class="page">${fight(trickFor(shownDay) ? `<p class="drop">${trickLine(trickFor(shownDay))}</p>` : '')}<div class="head"><h2>${open.length ? `${plural(open.length, 'card')} to play` : 'Nothing left to play'}</h2>${open.length ? token() : ''}${viewSwitch()}</div>
     ${open.length ? `<ul>${open.map((q) => questRow(q)).join('')}</ul>` : `<p class="tip">${done.length ? 'New cards at 4 am.' : 'Add a quest to start your hand.'}</p>`}
     ${group('On the table', done, true)}${group('On other days', rest, false)}</section>`;
 }
 
+const trickLine = (trick) => `<b>${trick.name}</b> ${trick.line}`;
 function tableView(open, done) {
+  const trick = trickFor(shownDay);
   if (!done.length) {
-    const page = pageFor(state, shownDay);
-    const words = page.rest ?? (state.log.length < 3 ? 'Done one? Flick its card at the dragon' : hoard(state).dragon.line);
+    const words = state.log.length < 3 ? 'Done one? Flick its card at the dragon'
+      : trick ? trickLine(trick) : pageFor(state, shownDay).rest ?? hoard(state).dragon.line;
     return `<div class="table"><p class="drop">${open.length ? words : ''}</p></div>`;
   }
-  return `<div class="table"><ul class="played${open.length ? '' : ' full'}" aria-label="On the table" style="--n:${done.length}">${done.map((q, i) => {
+  return `<div class="table">${trick && open.length ? `<button type="button" class="trick" id="trick" data-act="trick" aria-label="Today\u2019s trick: ${trick.name}">${spark}<span>${trick.name}</span></button>` : ''}<ul class="played${open.length ? '' : ' full'}" aria-label="On the table" style="--n:${done.length}">${done.map((q, i) => {
     const e = doneEntry(state, q, shownDay);
     return `<li style="--tilt:${((i * 47) % 13) - 6}deg"><button type="button" id="back-${q.id}" data-act="reopen" data-id="${q.id}" aria-label="Take back ${esc(q.title)}, rolled ${e.die}, ${e.xp} XP">${questCard(q, '', e.die)}</button></li>`;
   }).join('')}</ul></div>`;
@@ -166,7 +172,8 @@ function handView(s) {
   if (open.length) {
     const front = open.find((q) => q.id === picked) ?? open[0];
     picked = front.id;
-    low = `<div class="hand" role="group" aria-label="Your hand">${open.map((q) => `<button type="button" class="slot" id="slot-${q.id}" aria-label="${esc(describe(q))}">${questCard(q, noteFor(q))}</button>`).join('')}</div>
+    const sets = (q) => setsOffTrick(state, q.ability, shownDay);
+    low = `<div class="hand" role="group" aria-label="Your hand">${open.map((q) => `<button type="button" class="slot" id="slot-${q.id}" aria-label="${esc(describe(q))}${sets(q) ? '. Sets off today\u2019s trick' : ''}">${questCard(q, noteFor(q), 0, sets(q))}</button>`).join('')}</div>
       <div class="acts"><span class="lead">${token()}<span class="count${inspiration(state) ? ' sr' : ''}" aria-live="polite"></span></span><button type="button" class="primary" id="play" data-act="play">Play card</button>${viewSwitch()}</div>`;
   } else {
     const earned = done.reduce((sum, q) => sum + doneEntry(state, q, shownDay).xp, 0);
@@ -244,6 +251,7 @@ function heroView(s) {
       <ol class="perks">${perksFor(hero.cls).map((p) => `<li class="${s.level >= p.level ? 'got' : ''}"><span class="lv"><small>Level</small>${p.level}</span><div><b>${p.name}</b><p>${p.text}</p></div>${s.level >= p.level ? '<em>Active</em>' : ''}</li>`).join('')}</ol>
       <h2>Recent deeds</h2>
       ${deeds.length ? `<ul class="deeds">${deeds.map((e) => `<li><span class="chip" style="${suitStyle(e.ability)}">${glyph(e.ability)}</span><span class="what">${esc(e.title)}<small>${when(e.day)}, rolled ${e.die}</small></span><b>+${e.xp} XP</b></li>`).join('')}</ul>` : '<p class="tip">Nothing yet. Your finished quests will be listed here.</p>'}
+      <button type="button" class="toggle" id="sound" role="switch" aria-checked="${soundOn()}" data-act="sound">Dice and card sounds<i></i></button>
       <div class="row"><button type="button" class="secondary" data-act="edit-hero">Edit hero</button><button type="button" class="secondary" data-act="backup">Back up or restore</button></div>
     </section>`;
 }
@@ -335,8 +343,8 @@ function go(next) {
 
 // ---- Sheets
 
-function openSheet(title, html) {
-  sheetEl.innerHTML = `<form novalidate><div class="bar"><h2 id="sheet-title">${title}</h2><button type="button" class="close" data-act="close">Cancel</button></div>${html}</form>`;
+function openSheet(title, html, close = 'Cancel') {
+  sheetEl.innerHTML = `<form novalidate><div class="bar"><h2 id="sheet-title">${title}</h2><button type="button" class="close" data-act="close">${close}</button></div>${html}</form>`;
   if (!sheetEl.open) sheetEl.showModal();
   sheetEl.scrollTop = 0;
   return $('form', sheetEl);
@@ -354,6 +362,35 @@ function enterCloses(input) {
 
 const radios = (name, options, value, cls) => `<div class="${cls}">${options.map(([v, label, attrs = '']) =>
   `<label ${attrs}><input type="radio" name="${name}" value="${v}" ${String(v) === String(value) ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div>`;
+
+/** Ready-made chores. A tap adds one; a second tap takes back only what was added while this list was open. */
+function choreSheet() {
+  const added = new Map(); // chore -> quest id
+  const all = CHORES.flatMap((r) => r.chores);
+  const form = openSheet('Add chores', `<button type="button" class="secondary" data-act="own">Write your own</button>
+    ${CHORES.map((r) => `<h3>${r.room}</h3><ul class="chores">${r.chores.map((c) => {
+      const has = hasChore(state, c);
+      return `<li><button type="button" data-chore="${all.indexOf(c)}" aria-pressed="${has}" ${has ? 'aria-disabled="true"' : ''}><span class="chip" style="${suitStyle(c.ability)}">${glyph(c.ability)}</span>
+        <span class="text"><b>${c.title}</b><small>${has ? 'Already yours' : `${DIFFICULTIES[c.difficulty].name}, ${DIFFICULTIES[c.difficulty].xp} XP. ${repeatText(c)}`}</small></span><i></i></button></li>`;
+    }).join('')}</ul>`).join('')}`, 'Done');
+  form.onsubmit = (e) => e.preventDefault();
+  form.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-chore]');
+    if (!button || button.ariaDisabled === 'true') return;
+    const chore = all[button.dataset.chore], had = added.get(chore);
+    if (had) {
+      added.delete(chore);
+      commit({ ...state, quests: state.quests.filter((q) => q.id !== had) });
+    } else {
+      const id = newId();
+      added.set(chore, id);
+      if (added.size === 1) picked = id;
+      tab = 'quests';
+      commit({ ...state, quests: [...state.quests, { ...chore, id }] });
+    }
+    button.setAttribute('aria-pressed', !had);
+  });
+}
 
 function questSheet(q) {
   const isNew = !q;
@@ -628,6 +665,7 @@ async function completeQuest(id, slot) {
   stage.innerHTML = `<div class="tray"><h2 class="sr" id="stage-title">Rolling for ${esc(q.title)}</h2><div class="felt"><div class="thrown">${questCard(q, noteFor(q))}</div><canvas></canvas></div>
     <div class="result" aria-live="polite"></div></div>`;
   stage.showModal();
+  play('flick');
   const card = $('.thrown', stage);
   if (from && !calm.matches) {
     const to = card.getBoundingClientRect();
@@ -637,12 +675,12 @@ async function completeQuest(id, slot) {
   const roll = rollDice($('canvas', stage), entry.rolls, YOU, {
     still: calm.matches,
     // Down within two frames, then a slower recoil. Added to the flight, in case a tap brings the die down early.
-    onImpact: (force, way) => card.animate([
+    onImpact: (force, way) => { play('knock', force); card.animate([
       { transform: 'none', easing: 'ease-out' },
       { transform: `translateY(${12 * force}px) rotate(${3 * force * way}deg) scale(${1 - 0.045 * force})`, offset: 0.1, easing: 'ease-in-out' },
       { transform: `translateY(${-4 * force}px) rotate(${-1.2 * force * way}deg) scale(${1 + 0.008 * force})`, offset: 0.5, easing: 'ease-in-out' },
       { transform: 'none' },
-    ], { duration: 380, composite: 'add' }),
+    ], { duration: 380, composite: 'add' }); },
   });
   stage.onclick = () => roll.skip();
   await roll.finished;
@@ -650,6 +688,7 @@ async function completeQuest(id, slot) {
   if (!card.isConnected) return; // closed mid-roll, and another card is already on the stage
   if (!stage.open) { showWins(wins); return; }
   $('#stage-title', stage).remove();
+  if (entry.outcome === 'crit') play('crit'); else if (entry.die === 1) play('fumble'); else if (entry.outcome === 'success') play('success');
 
   const told = lineFor(next, entry);
   const title = { crit: 'Critical success!', success: 'Success!', done: 'Quest done' }[entry.outcome];
@@ -659,7 +698,7 @@ async function completeQuest(id, slot) {
   const up = after.level > before.level;
   $('.result', stage).innerHTML = `<h2 id="stage-title" class="${entry.outcome}">${title}</h2><p class="story">${told.act} <em>${told.result}</em></p>
     <p class="gain">+${entry.xp} XP</p>
-    <div class="blow" style="${suitStyle(foe.weak)}"><img src="${dragonPicture(foe.number)}" alt=""><div><p><b>${hit.damage} damage</b>${hit.weak ? ' <em>Weak spot!</em>' : ''}</p>${health(hit.slain.length ? { max: foe.max, left: 0 } : foeAfter, foe.left)}<small>${foe.name}${hit.slain.length ? ' is beaten!' : ''}</small></div></div>
+    <div class="blow" style="${suitStyle(foe.weak)}"><img src="${dragonPicture(foe.number)}" alt=""><div><p><b>${hit.damage} damage</b>${hit.weak ? ' <em>Weak spot!</em>' : ''}${hit.trick > 0 ? ` <em class="bonus">+${hit.trick} ${trickFor(entry.day).name}</em>` : ''}</p>${health(hit.slain.length ? { max: foe.max, left: 0 } : foeAfter, foe.left)}<small>${foe.name}${hit.slain.length ? ' is beaten!' : ''}</small></div></div>
     <p class="sum">${kept}${why}</p>${lucky ? `<p class="lucky">${D20}You gain Inspiration</p>` : ''}
     <button type="button" class="primary" autofocus>${hit.slain.length || hit.items.length || hit.pet ? 'See what you won' : up ? 'Level up' : 'Next card'}</button>`;
   const button = $('.result button', stage);
@@ -680,20 +719,20 @@ function prizes(hit) {
   const slain = [...hit.slain];
   const list = hit.items.map((id) => {
     const item = ITEMS[id], foe = item.gold ? null : slain.shift();
-    return { id, art: prizeCard(gearPicture(id), item.ability, item.name, `+${bonusOf(state, id)} ${ABILITIES[item.ability].name}`), title: foe ? `${foe} beaten!` : 'You found gold!', text: item.line };
+    return { id, art: prizeCard(gearPicture(id), item.ability, item.name, `+${bonusOf(state, id)} ${ABILITIES[item.ability].name}`), slain: !!foe, title: foe ? `${foe} beaten!` : 'You found gold!', text: item.line };
   });
   for (const id of hit.polished) {
     const item = ITEMS[id], bonus = bonusOf(state, id);
     list.push({
       id: wearing(state)[item.slot] === id ? null : id,
       art: prizeCard(gearPicture(id), item.ability, `${item.name} +${bonus}`, `+${bonus} ${ABILITIES[item.ability].name}`),
-      title: `${slain.shift()} beaten!`, text: 'The elder\u2019s fire made it better.',
+      slain: true, title: `${slain.shift()} beaten!`, text: 'The elder\u2019s fire made it better.',
     });
   }
   const { slain: all } = hoard(state);
   for (const name of slain) {
     const d = all.findLast((x) => x.name === name);
-    list.push({ art: prizeCard(dragonPicture(d.number), 'str', name, 'Beaten'), title: `${name} beaten!`, text: 'It had nothing left to drop.' });
+    list.push({ art: prizeCard(dragonPicture(d.number), 'str', name, 'Beaten'), slain: true, title: `${name} beaten!`, text: 'It had nothing left to drop.' });
   }
   if (hit.pet) list.push({
     art: prizeCard(petPicture(hit.pet), pet.ability ?? 'cha', petName({ ...pet, stage: hit.pet }), pet.name ? STAGE_NAMES[hit.pet] : 'Your pet'),
@@ -701,6 +740,7 @@ function prizes(hit) {
     text: hit.pet === 'egg' ? 'Finish quests to hatch it.' : `It now adds ${pet.help} damage to every hit.`,
   });
   return list.map((p) => () => {
+    if (p.slain) play('slain');
     stage.innerHTML = `<div class="tray level won"><div class="flip${calm.matches ? '' : ' turning'}">${p.art}${cardBack()}</div><h2 id="stage-title">${esc(p.title)}</h2><p class="story">${p.text}</p>
       ${p.id ? '<button type="button" class="primary" data-act="won-wear">Wear it</button><button type="button" class="quiet" data-act="won-next">Keep it in the bag</button>' : '<button type="button" class="primary" data-act="won-next">Continue</button>'}</div>`;
     stage.repaint = null;
@@ -721,6 +761,7 @@ function levelUp(before, after) {
   const { hero } = state;
   const perks = perksFor(hero.cls).filter((p) => p.level > before.level && p.level <= after.level);
   let first = true;
+  play('level');
   const paint = () => {
     const s = derive(state);
     stage.innerHTML = `<div class="tray level"><div class="flip${first && !calm.matches ? ' turning' : ''}">${heroCard(hero, s.level, s.tier)}${cardBack()}</div>
@@ -792,7 +833,10 @@ const actions = {
     if (front) showFront(); else $('#token').setAttribute('aria-pressed', armed);
     if (armed && !front) toast('Inspiration is on your next card.');
   },
-  new: () => questSheet(),
+  new: choreSheet,
+  own: () => questSheet(),
+  trick: () => toast(trickFor(shownDay).line),
+  sound: () => { setSound(!soundOn()); $('#sound').setAttribute('aria-checked', soundOn()); if (soundOn()) setTimeout(() => play('knock'), 120); },
   edit: (id) => questSheet(state.quests.find((q) => q.id === id)),
   complete: (id) => completeQuest(id),
   play: () => completeQuest(picked, hand?.slot()),
@@ -817,6 +861,7 @@ const actions = {
   fresh: () => welcome(),
   retry: () => location.reload(),
 };
+for (const type of ['pointerup', 'keydown']) document.addEventListener(type, wakeSound, true); // a browser only allows sound after a touch
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (el) actions[el.dataset.act](el.dataset.id);

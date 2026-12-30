@@ -38,9 +38,12 @@ const face = (src, rank, title, note, mark = '') => `<span class="art"><span cla
     <span class="rank">${rank}</span>${mark}</span>
     <span class="plate"><b class="${titleClass(title)}">${esc(title)}</b><small>${esc(note)}</small></span>`;
 
-export function questCard(q, note = '', die = 0) {
+/** The mark on a card that would set off the dragon's trick. */
+export const spark = '<svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l2.600 6.600L21 4.500l-2.700 6.300L24 13l-5.900 2 1.900 6.500-5.900-3.400L12 24l-2.100-5.900L4 21.500 5.900 15 0 13l5.700-2.200L3 4.500l6.400 3.100z"/></svg>';
+
+export function questCard(q, note = '', die = 0, trick = false) {
   const rank = `<b>${DIFFICULTIES[q.difficulty].xp}</b>${range(PIPS[q.difficulty], () => glyph(q.ability))}`;
-  return `<span class="card" style="${suitStyle(q.ability)}">${face(picture(q.ability), rank, q.title, note, die ? stamp(die) : '')}</span>`;
+  return `<span class="card" style="${suitStyle(q.ability)}">${face(picture(q.ability), rank, q.title, note, die ? stamp(die) : trick ? `<span class="sets">${spark}</span>` : '')}</span>`;
 }
 
 /** A won thing shown as a card: gear, a beaten dragon or the pet. */

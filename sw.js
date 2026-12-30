@@ -1,6 +1,6 @@
 // Works offline. Every release has its own cache, filled completely before it takes over, so versions never mix.
 // The list below is written by tools/release.mjs. Run `npm run release` after changing any file in it.
-const RELEASE = 'facb16b1e5c52361';
+const RELEASE = '2317713b001329c5';
 const FILES = {
   './': '94967f86067f2ac7',
   'manifest.webmanifest': '00a2272baab248ad',
@@ -66,14 +66,14 @@ const FILES = {
   'art/pet/hatchling.webp': '5f0bd012bbc5ed63',
   'art/str.webp': '7f3ff855bbbede8d',
   'art/wis.webp': '0f21db7423c73ac3',
-  'css/app.css': '259e479d7e4310d1',
+  'css/app.css': '9e4bf91519180ced',
   'fonts/rakkas-latin-ext.woff2': 'b1e13f0f6056e7e1',
   'fonts/rakkas-latin.woff2': '75766a95032a56c1',
   'icons/icon-180.png': '5c56a1d894bf5733',
   'icons/icon-192.png': '40e680066ba8e2c7',
   'icons/icon-512.png': 'f0a64d5049014f9c',
-  'js/app.js': '9044dc1e27b3cc99',
-  'js/cards.js': '7b09dfdecb6a838d',
+  'js/app.js': '13e8b2a575d3c8df',
+  'js/cards.js': '44d18a033570db88',
   'js/chores.js': '0ad084421214d7f7',
   'js/dice.js': '686816f041ef4aea',
   'js/hand.js': '53769bc9cebb11cc',

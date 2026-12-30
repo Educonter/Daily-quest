@@ -11,6 +11,7 @@ It is a web app that installs to the Home Screen, opens full screen and works of
 - **The tale**: each finished quest writes one line of the day's page. Its ability is how the hero acts, its roll is how that goes. Five played days make a chapter, and the ability played most in it names the hero. Missed days cost no pages.
 - **Inspiration**: a natural 1 earns it, one at a time. Spend it before a roll to throw two dice and keep the better one.
 - **Dragons**: every roll also hits the current chore dragon, twice as hard with a critical and again with its weakness. There is no deadline and it never hits back. Each of the twelve leaves a piece of gear. After them come their elders, which improve that piece by 1, up to twice.
+- **Tricks**: each day the dragon has one of seven tricks that adds damage, such as a third hit that counts double. Cards that would set it off carry a spark.
 - **Gear** is worn in four slots and adds 1 to rolls for one ability. The 1st, 3rd, 6th and 10th natural 20 find golden gear, which adds 2.
 - **The pet** is an egg from the first dragon. It hatches after 5 quests, grows at 25 and 80 and joins the fight.
 - **Reopening a quest** takes its XP back. Finishing it again that day keeps the first roll.
@@ -30,6 +31,6 @@ npm start   # http://localhost:8080
 npm test    # game rules
 ```
 
-`js/rules.js` holds all the game rules as pure functions, `js/tale.js` the story and its words, `js/hoard.js` dragons, gear and the pet, `js/app.js` the screens, `js/cards.js` the card faces, `js/hand.js` the fanned hand, `js/dice.js` the 3D die, `js/hero.js` the portrait and `js/store.js` saving. `DESIGN.md` has the visual rules. After any change, run `npm run release`: it stamps `sw.js` with the files and their checksums, which is how phones notice an update.
+`js/rules.js` holds all the game rules as pure functions, `js/tale.js` the story and its words, `js/hoard.js` dragons, gear and the pet, `js/tricks.js` the daily tricks, `js/chores.js` the ready-made chores, `js/sound.js` the sounds, `js/app.js` the screens, `js/cards.js` the card faces, `js/hand.js` the fanned hand, `js/dice.js` the 3D die, `js/hero.js` the portrait and `js/store.js` saving. `DESIGN.md` has the visual rules. After any change, run `npm run release`: it stamps `sw.js` with the files and their checksums, which is how phones notice an update.
 
 The paintings in `art/` were made with Gemini. The display font is Rakkas, under the SIL Open Font License (`fonts/LICENSE.txt`).
