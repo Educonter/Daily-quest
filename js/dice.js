@@ -47,9 +47,9 @@ function drawDie(ctx, M, x, y, size, [h, s, l]) {
     ctx.beginPath();
     p.forEach((v, i) => ctx[i ? 'lineTo' : 'moveTo'](x + v[0] * size, y - v[1] * size));
     ctx.closePath();
-    const light = l - 14 + 24 * Math.max(0, dot(n, LIGHT));
+    const light = l - 22 + 28 * Math.max(0, dot(n, LIGHT));
     ctx.fillStyle = `hsl(${h} ${s}% ${light}%)`;
-    ctx.strokeStyle = `hsl(${h} ${s}% ${Math.min(80, light + 14)}%)`;
+    ctx.strokeStyle = `hsl(${h} ${s}% ${Math.min(94, light + 10)}%)`;
     ctx.lineWidth = size / 45;
     ctx.lineJoin = 'round';
     ctx.fill();
@@ -57,8 +57,8 @@ function drawDie(ctx, M, x, y, size, [h, s, l]) {
     const m = apply(M, f.mid), r = apply(M, f.right), u = apply(M, f.up);
     ctx.save();
     ctx.transform(r[0], -r[1], -u[0], u[1], x + m[0] * size, y - m[1] * size);
-    ctx.fillStyle = '#fff';
-    ctx.font = `700 ${size * 0.44}px "Grenze Gotisch", Georgia, serif`;
+    ctx.fillStyle = '#1d0d26';
+    ctx.font = `400 ${size * 0.46}px Rakkas, Georgia, serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(f.value, 0, size * 0.03);
@@ -74,15 +74,15 @@ function bounce(t) {
   return 0;
 }
 
-/** Roll the dice. Resolves when they settle. `skip()` lands them at once. */
-export function rollDice(canvas, rolls, color, { still = false } = {}) {
+/** Roll the dice. Resolves when they settle; `onImpact` fires as they first hit. `skip()` lands them at once. */
+export function rollDice(canvas, rolls, color, { still = false, onImpact } = {}) {
   const ctx = canvas.getContext('2d');
   const box = canvas.getBoundingClientRect();
   const ratio = Math.min(3, window.devicePixelRatio || 1);
   canvas.width = box.width * ratio;
   canvas.height = box.height * ratio;
   ctx.scale(ratio, ratio);
-  const size = Math.min(box.height * 0.36, box.width * (rolls.length > 1 ? 0.22 : 0.34));
+  const size = Math.min(box.height * 0.2, box.width * 0.2);
   const kept = rolls.indexOf(Math.max(...rolls));
   const dice = rolls.map((value, i) => {
     const f = FACES.find((g) => g.value === value);
@@ -95,15 +95,17 @@ export function rollDice(canvas, rolls, color, { still = false } = {}) {
       dim: i !== kept,
     };
   });
-  const ground = box.height - size * 1.25;
+  const ground = box.height * 0.56;
   const DURATION = 1150;
   let done;
+  let struck = still;
   let start = still ? -Infinity : null;
   const finished = new Promise((resolve) => { done = resolve; });
   function frame(now) {
     start ??= now;
     const t = Math.min(1, (now - start) / DURATION);
     const rest = (1 - t) ** 3;
+    if (!struck && t >= 0.42) { struck = true; onImpact?.(); }
     ctx.clearRect(0, 0, box.width, box.height);
     for (const d of dice) {
       const x = d.x + d.from * rest;
@@ -114,7 +116,7 @@ export function rollDice(canvas, rolls, color, { still = false } = {}) {
       ctx.ellipse(x, ground + size * 1.02, size * (0.8 - 0.25 * lift), size * 0.14, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = t === 1 && d.dim ? 0.4 : 1;
-      drawDie(ctx, mul(spinMatrix(d.axis, d.turns * rest), d.target), x, ground - lift * box.height * 0.7, size, color);
+      drawDie(ctx, mul(spinMatrix(d.axis, d.turns * rest), d.target), x, ground - lift * box.height * 0.75, size, color);
     }
     ctx.globalAlpha = 1;
     if (t < 1) requestAnimationFrame(frame);

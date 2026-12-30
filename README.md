@@ -1,6 +1,6 @@
 # Daily Quest
 
-A daily quest app for iPhone. Add the things you want to do, tap the die when you finish one, and level up a tabletop-style hero.
+A daily quest app for iPhone. Your day is a hand of cards. Finish something, flick its card onto the table, and a d20 lands on it for bonus XP that levels up your hero.
 
 It is a web app that installs to the Home Screen, opens full screen and works offline. There is no build step and there are no dependencies.
 
@@ -25,6 +25,6 @@ npm start   # http://localhost:8080
 npm test    # game rules
 ```
 
-`js/rules.js` holds all the game rules as pure functions, `js/app.js` the screens, `js/dice.js` the 3D die, `js/hero.js` the portrait and `js/store.js` saving. When you add a file, list it in `sw.js` so that it works offline.
+`js/rules.js` holds all the game rules as pure functions, `js/app.js` the screens, `js/cards.js` the card faces, `js/hand.js` the fanned hand, `js/dice.js` the 3D die, `js/hero.js` the portrait and `js/store.js` saving. `DESIGN.md` has the visual rules. When you add a file, list it in `sw.js` so that it works offline.
 
-The display font is Grenze Gotisch, under the SIL Open Font License (`fonts/LICENSE.txt`).
+The display font is Rakkas, under the SIL Open Font License (`fonts/LICENSE.txt`).

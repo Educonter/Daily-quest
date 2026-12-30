@@ -4,7 +4,7 @@ export const HAIRS = ['#2b1a18', '#6d3b1f', '#c4602a', '#e3b45a', '#d9d5d8', '#3
 export const STYLES = { short: 'Short', long: 'Long', bald: 'None' };
 export const defaultLook = { skin: 2, hair: 0, style: 'short' };
 
-const INK = '#2a0a16';
+const INK = '#1d0d26';
 const GOLD = '#f2b632';
 const STEEL = '#c9d2da';
 const STEEL_DARK = '#8997a5';
@@ -15,7 +15,7 @@ const OUTFIT = {
   rogue: ['#35424a', '#232d34'],
   wizard: ['#2d55a8', '#1f3d7e'],
   cleric: ['#f1ead9', '#d3c6a8'],
-  bard: ['#b23a6b', '#882650'],
+  bard: ['#1c8a7c', '#12665c'],
 };
 
 const WEAPON = {
@@ -50,7 +50,7 @@ const HEADGEAR = {
   rogue: () => `<path fill-rule="evenodd" d="M120 24c-38 0-56 34-54 72 1 26 8 46 16 60h76c8-14 15-34 16-60 2-38-16-72-54-72zm0 32c22 0 34 16 34 40 0 26-14 46-34 46s-34-20-34-46c0-24 12-40 34-40z" fill="#35424a"/><path d="M87 106c20 8 46 8 66 0-2 22-15 38-33 38s-31-16-33-38z" fill="#9c2231"/>`,
   wizard: () => `<path d="M52 78c20-14 116-14 136 0 4 10-10 14-18 12-30-8-70-8-100 0-8 2-22-2-18-12z" fill="#1f3d7e"/><path d="M80 74c8-30 22-56 52-72 4 10 0 14 8 24 10 14 16 30 20 48-24-6-56-6-80 0z" fill="#2d55a8"/><path d="M80 74c24-6 56-6 80 0l-2-12c-22-5-52-5-74 0z" fill="${GOLD}"/>`,
   cleric: () => `<path d="M80 80c22-12 58-12 80 0l-1 10c-24-10-54-10-78 0z" fill="${GOLD}"/><circle cx="120" cy="74" r="8" fill="#fff"/>`,
-  bard: () => `<path d="M150 50C168 14 200 6 214 16c-6 22-32 38-58 42z" fill="${GOLD}"/><path d="M66 72c4-32 34-42 62-38 24 4 40 18 46 34-34-6-74-4-108 4z" fill="#882650"/><path d="M66 72c34-8 74-10 108-4l2 10c-36-6-76-4-108 4z" fill="#5f1737"/>`,
+  bard: () => `<path d="M150 50C168 14 200 6 214 16c-6 22-32 38-58 42z" fill="${GOLD}"/><path d="M66 72c4-32 34-42 62-38 24 4 40 18 46 34-34-6-74-4-108 4z" fill="#12665c"/><path d="M66 72c34-8 74-10 108-4l2 10c-36-6-76-4-108 4z" fill="#0c4a43"/>`,
 };
 
 function aura() {

@@ -1,8 +1,8 @@
 // Works offline: serve from the cache at once and refresh it in the background,
 // so an update shows the next time the app opens.
-const CACHE = 'daily-quest-v1';
-const FILES = ['./', 'css/app.css', 'js/app.js', 'js/rules.js', 'js/store.js', 'js/hero.js', 'js/dice.js',
-  'fonts/grenze-gotisch-latin.woff2', 'fonts/grenze-gotisch-latin-ext.woff2', 'manifest.webmanifest',
+const CACHE = 'daily-quest-v2';
+const FILES = ['./', 'css/app.css', 'js/app.js', 'js/rules.js', 'js/store.js', 'js/hero.js', 'js/dice.js', 'js/cards.js', 'js/hand.js',
+  'fonts/rakkas-latin.woff2', 'fonts/rakkas-latin-ext.woff2', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
