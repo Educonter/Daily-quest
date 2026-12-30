@@ -24,23 +24,23 @@ test('every item is painted and won exactly once', () => {
 });
 test('rolls are damage, doubled by a critical and by a weakness', () => {
   let g = add(empty(), {});
-  assert.deepEqual([h.hoard(g).dragon.name, h.hoard(g).dragon.left, h.hoard(g).dragon.max], ['Dust Dragon', 70, 80]);
+  assert.deepEqual([h.hoard(g).dragon.name, h.hoard(g).dragon.left, h.hoard(g).dragon.max], ['Dust Dragon', 30, 40]);
   g = add(g, { ability: 'dex' });
   assert.equal(h.hitFor(g, g.log[1]).damage, 20);
   g = add(g, { ability: 'dex', outcome: 'crit' });
   assert.equal(h.hitFor(g, g.log[2]).damage, 40);
   g = add(g, { total: -1 });
-  assert.equal(h.hoard(g).dragon.left, 9);
+  assert.equal(h.hitFor(g, g.log[3]).damage, 1);
 });
 test('a beaten dragon leaves gear and an egg, and spare damage carries over', () => {
-  const g = times(empty(), 7, { total: 12 });
+  const g = times(empty(), 4, { total: 12 });
   const s = h.hoard(g);
-  assert.deepEqual([s.slain.length, s.items, s.pet.stage, s.dragon.name, s.dragon.left], [1, ['duster'], 'egg', 'Dish Drake', 116]);
-  assert.deepEqual(h.hitFor(g, g.log[6]).slain, ['Dust Dragon']);
-  assert.equal(h.hitFor(g, g.log[6]).pet, 'egg');
+  assert.deepEqual([s.slain.length, s.items, s.pet.stage, s.dragon.name, s.dragon.left], [1, ['duster'], 'egg', 'Dish Drake', 72]);
+  assert.deepEqual(h.hitFor(g, g.log[3]).slain, ['Dust Dragon']);
+  assert.equal(h.hitFor(g, g.log[3]).pet, 'egg');
 });
 test('the pet grows with quests, helps, and keeps the colour it hatched in', () => {
-  let g = times(empty(), 8, {});
+  let g = times(empty(), 4, {});
   g = times(g, 4, { ability: 'wis' });
   assert.equal(h.hoard(g).pet.ability, null);
   g = times(g, 1, { ability: 'wis' });
@@ -71,7 +71,7 @@ test('gear is worn one per slot, adds to rolls, and must be owned', () => {
 });
 test('taking a card back takes its damage and prize, playing it again returns them', () => {
   const card = q('gym', 'str');
-  const g = r.complete(times(empty(), 7, {}), card, DAY, () => 14 / 20, ++clock).state;
+  const g = r.complete(times(empty(), 3, {}), card, DAY, () => 14 / 20, ++clock).state;
   assert.equal(h.hoard(g).slain.length, 1);
   const back = r.reopen(g, card, DAY);
   assert.deepEqual([h.hoard(back).slain.length, h.hoard(back).pet], [0, null]);
@@ -83,4 +83,12 @@ test('after the twelfth dragon the elders come', () => {
   assert.ok(s.slain.length >= 12);
   assert.match(s.dragon.name, /^Elder /);
   assert.equal(s.items.length, 12);
+});
+test('elders improve the gear their younger selves dropped, twice at most', () => {
+  let g = h.wear(times(empty(), 40, { total: 92 }), 'duster');
+  assert.deepEqual([h.hoard(g).polish, h.bonusOf(g, 'duster'), h.gearBonus(g)], [{ duster: 1, saucepan: 1 }, 2, { dex: 2 }]);
+  assert.deepEqual(g.log.flatMap((e) => h.hitFor(g, e).polished), ['duster', 'saucepan']);
+  g = times(g, 200, { total: 100 });
+  assert.equal(Object.keys(h.hoard(g).polish).length, 12);
+  assert.ok(Object.values(h.hoard(g).polish).every((n) => n === 2));
 });

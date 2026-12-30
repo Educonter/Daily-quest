@@ -9,7 +9,7 @@ const die = (...n) => () => (n.shift() - 1) / 20;
 const DAY = '2026-12-30'; // a Wednesday
 
 test('levels start at the right XP and stop at 20', () => {
-  assert.deepEqual([0, 99, 100, 299, 300, 18999, 19000, 999999].map(r.levelFor), [1, 1, 2, 2, 3, 19, 20, 20]);
+  assert.deepEqual([0, 74, 75, 299, 300, 18999, 19000, 999999].map(r.levelFor), [1, 1, 2, 2, 3, 19, 20, 20]);
   assert.equal(r.sheet(withXp(999999)).next, null);
 });
 test('modifiers and proficiency follow the tabletop tables', () => {

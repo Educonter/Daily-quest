@@ -32,8 +32,8 @@ export const CLASSES = {
 export const MAX_LEVEL = 20;
 export const MAX_SCORE = 20;
 
-/** Total XP needed to reach a level: 0, 100, 300, 600, 1000... */
-export const xpForLevel = (level) => 50 * level * (level - 1);
+/** Total XP needed to reach a level: 0, 75, 300, 600, 1000... The three starter quests alone reach level 2. */
+export const xpForLevel = (level) => (level === 2 ? 75 : 50 * level * (level - 1));
 
 export function levelFor(xp) {
   let level = 1;

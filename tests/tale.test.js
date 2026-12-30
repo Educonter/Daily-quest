@@ -72,10 +72,10 @@ test('five pages finish a chapter and name the hero after what they did most', (
 });
 test('after the last chapter the road starts again', () => {
   let g = empty();
-  for (let i = 0; i < 26; i++) g = play(g, 'a', 'cha', D(i));
-  assert.equal(t.pages(g)[20].title, t.pages(g)[0].title);
-  assert.equal(t.pages(g)[20].chapter.number, 5);
-  assert.equal(t.finishedChapters(g).length, 5);
+  for (let i = 0; i < 46; i++) g = play(g, 'a', 'cha', D(i));
+  assert.equal(t.pages(g)[40].title, t.pages(g)[0].title);
+  assert.equal(t.pages(g)[40].chapter.number, 9);
+  assert.equal(t.finishedChapters(g).length, 9);
 });
 test('a natural 1 earns Inspiration, and it buys one second die', () => {
   let g = play(empty(), 'a', 'int', D(0), [1]);

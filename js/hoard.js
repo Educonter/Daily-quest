@@ -41,12 +41,13 @@ const DRAGONS = [
 ];
 const FINDS = [[1, 'crown'], [3, 'spatula'], [6, 'mug'], [10, 'laundry']]; // nth natural 20 -> golden gear
 
-/** Health grows, then levels off at about a week of steady play. */
-export const dragonHealth = (index) => Math.min(80 + 40 * index, 400);
+/** The first can fall on day one. Health grows, then levels off at about a week of steady play. */
+export const dragonHealth = (index) => Math.min(40 + 40 * index, 400);
+const MAX_POLISH = 2; // times one piece can be improved
 function dragonAt(index) {
   const round = Math.floor(index / DRAGONS.length);
   const d = DRAGONS[index % DRAGONS.length];
-  return { ...d, number: index + 1, name: round ? `Elder ${d.name.replace(/^The /, '')}` : d.name, item: round ? null : d.item, health: dragonHealth(index) };
+  return { ...d, number: index + 1, name: round ? `Elder ${d.name.replace(/^The /, '')}` : d.name, item: round ? null : d.item, polish: round && round <= MAX_POLISH ? d.item : null, health: dragonHealth(index) };
 }
 
 // The pet comes as an egg from the first dragon and grows with quests, never with time.
@@ -61,7 +62,7 @@ const most = (list) => list.reduce((best, k) => (list.filter((x) => x === k).len
 
 function walk(state) {
   const log = state.log.filter((e) => !e.undone).sort((a, b) => (a.first ?? a.at) - (b.first ?? b.at));
-  const slain = [], items = [], hits = new Map(), raised = [];
+  const slain = [], items = [], polish = {}, hits = new Map(), raised = [];
   let index = 0, hurt = 0, twenties = 0, hatched = false;
   for (const e of log) {
     const target = dragonAt(index);
@@ -69,7 +70,7 @@ function walk(state) {
     const before = hatched ? stageAt(raised.length) : 0;
     const help = STAGES[before].help;
     const damage = Math.max(1, e.total ?? e.die) * (e.outcome === 'crit' ? 2 : 1) * (weak ? 2 : 1) + help;
-    const hit = { target: target.name, damage, weak, help, slain: [], items: [], pet: null };
+    const hit = { target: target.name, damage, weak, help, slain: [], items: [], polished: [], pet: null };
     if (hatched) {
       raised.push(e.ability);
       if (stageAt(raised.length) > before) hit.pet = STAGES[stageAt(raised.length)].stage;
@@ -82,6 +83,7 @@ function walk(state) {
       slain.push({ number: d.number, name: d.name, day: e.day, item: d.item });
       hit.slain.push(d.name);
       if (d.item) hit.items.push(d.item);
+      if (d.polish) { hit.polished.push(d.polish); polish[d.polish] = (polish[d.polish] || 0) + 1; }
       if (!hatched) { hatched = true; hit.pet = 'egg'; }
     }
     if (e.die === 20) {
@@ -92,7 +94,7 @@ function walk(state) {
     items.push(...hit.items);
     hits.set(e.id, hit);
   }
-  return { index, hurt, slain, items, hits, twenties, raised, hatched };
+  return { index, hurt, slain, items, polish, hits, twenties, raised, hatched };
 }
 
 /** Everything won so far, and what is next. */
@@ -105,6 +107,7 @@ export function hoard(state) {
     dragon: { ...dragon, max: health, left: health - w.hurt },
     slain: w.slain,
     items: w.items,
+    polish: w.polish,
     twenties: w.twenties,
     nextFind: FINDS.find(([n]) => n > w.twenties)?.[0] ?? null,
     pet: w.hatched ? {
@@ -118,7 +121,7 @@ export function hoard(state) {
   };
 }
 
-/** What one finished quest did: { target, damage, weak, help, slain, items, pet }, or null once it is taken back. */
+/** What one finished quest did: { target, damage, weak, help, slain, items, polished, pet }, or null once it is taken back. */
 export const hitFor = (state, entry) => walk(state).hits.get(entry.id) ?? null;
 
 /** What the hero has on, by slot. Anything not owned, or no longer owned, is left out. */
@@ -131,10 +134,14 @@ export function wearing(state) {
     .map((slot) => [slot, worn[slot]]));
 }
 
+/** What a piece adds now. Elder dragons improve the piece their younger self dropped. */
+export const bonusOf = (state, id) => ITEMS[id].bonus + (walk(state).polish[id] || 0);
+
 /** What worn gear adds to rolls, by ability. */
 export function gearBonus(state) {
+  const { polish } = walk(state);
   const sum = {};
-  for (const id of Object.values(wearing(state))) sum[ITEMS[id].ability] = (sum[ITEMS[id].ability] || 0) + ITEMS[id].bonus;
+  for (const id of Object.values(wearing(state))) sum[ITEMS[id].ability] = (sum[ITEMS[id].ability] || 0) + ITEMS[id].bonus + (polish[id] || 0);
   return sum;
 }
 

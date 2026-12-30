@@ -10,11 +10,11 @@ It is a web app that installs to the Home Screen, opens full screen and works of
 - **Finishing a quest rolls a d20** and adds your bonus for that ability. Beat 10, 13 or 16 for half as much XP again. A critical doubles it. A bad roll never costs anything.
 - **The tale**: each finished quest writes one line of the day's page. Its ability is how the hero acts, its roll is how that goes. Five played days make a chapter, and the ability played most in it names the hero. Missed days cost no pages.
 - **Inspiration**: a natural 1 earns it, one at a time. Spend it before a roll to throw two dice and keep the better one.
-- **Dragons**: every roll also hits the current chore dragon, twice as hard with a critical and again with its weakness. There is no deadline and it never hits back. Each of the twelve leaves a piece of gear.
+- **Dragons**: every roll also hits the current chore dragon, twice as hard with a critical and again with its weakness. There is no deadline and it never hits back. Each of the twelve leaves a piece of gear. After them come their elders, which improve that piece by 1, up to twice.
 - **Gear** is worn in four slots and adds 1 to rolls for one ability. The 1st, 3rd, 6th and 10th natural 20 find golden gear, which adds 2.
 - **The pet** is an egg from the first dragon. It hatches after 5 quests, grows at 25 and 80 and joins the fight.
 - **Reopening a quest** takes its XP back. Finishing it again that day keeps the first roll.
-- **Levels** go from 1 to 20, at 100, 300, 600, 1,000 XP and so on. Each level gives one ability point, up to a score of 20.
+- **Levels** go from 1 to 20, at 75, 300, 600, 1,000 XP and so on. Each level gives one ability point, up to a score of 20.
 - **Class perks** arrive at levels 3, 7, 11 and 15. The hero's card frame turns silver at 5, gold at 11 and radiant at 17.
 
 ## Put it on an iPhone
