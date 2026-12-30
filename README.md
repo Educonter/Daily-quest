@@ -21,7 +21,7 @@ It is a web app that installs to the Home Screen, opens full screen and works of
 
 Host the folder on any HTTPS site. On GitHub: Settings, Pages, Deploy from a branch, pick this branch and `/ (root)`. Then open the address in Safari, tap Share, and tap Add to Home Screen.
 
-Progress is saved on the phone. Hero, Back up or restore, copies it out as text.
+Progress is saved on the phone. Hero, Back up or restore, saves it as a file or text.
 
 ## Develop
 
@@ -30,6 +30,6 @@ npm start   # http://localhost:8080
 npm test    # game rules
 ```
 
-`js/rules.js` holds all the game rules as pure functions, `js/tale.js` the story and its words, `js/hoard.js` dragons, gear and the pet, `js/app.js` the screens, `js/cards.js` the card faces, `js/hand.js` the fanned hand, `js/dice.js` the 3D die, `js/hero.js` the portrait and `js/store.js` saving. `DESIGN.md` has the visual rules. When you add a file, list it in `sw.js` so that it works offline.
+`js/rules.js` holds all the game rules as pure functions, `js/tale.js` the story and its words, `js/hoard.js` dragons, gear and the pet, `js/app.js` the screens, `js/cards.js` the card faces, `js/hand.js` the fanned hand, `js/dice.js` the 3D die, `js/hero.js` the portrait and `js/store.js` saving. `DESIGN.md` has the visual rules. After any change, run `npm run release`: it stamps `sw.js` with the files and their checksums, which is how phones notice an update.
 
 The paintings in `art/` were made with Gemini. The display font is Rakkas, under the SIL Open Font License (`fonts/LICENSE.txt`).

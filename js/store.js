@@ -4,15 +4,46 @@
 const KEY = 'daily-quest';
 export const empty = () => ({ v: 1, hero: null, quests: [], log: [] });
 
+function read(raw) {
+  try {
+    const s = JSON.parse(raw);
+    return s?.v === 1 && Array.isArray(s.quests) && Array.isArray(s.log) ? s : null;
+  } catch { return null; }
+}
+
 function localStore() {
+  let seen = null; // the text last read or written here
+  let watching = false;
+  function watch(onRemote) {
+    if (watching) return;
+    watching = true;
+    const look = () => {
+      const raw = localStorage.getItem(KEY);
+      const next = raw && raw !== seen && read(raw);
+      if (!next) return;
+      seen = raw;
+      onRemote(next);
+    };
+    addEventListener('storage', (e) => { if (e.key === KEY) look(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
+  }
   return {
     kind: 'local',
-    async load() {
-      const raw = localStorage.getItem(KEY);
-      return raw ? JSON.parse(raw) : empty();
+    /** Another window of the app writes to the same place, so its changes are taken in as they happen and on return. */
+    async load(onRemote) {
+      seen = localStorage.getItem(KEY);
+      const state = seen ? read(seen) : empty();
+      if (!state) {
+        localStorage.setItem(`${KEY}-damaged`, seen); // a new game must not wipe the only copy
+        throw Object.assign(new Error('damaged'), { damaged: seen });
+      }
+      watch(onRemote);
+      return state;
     },
+    watch,
     async save(state) {
-      localStorage.setItem(KEY, JSON.stringify(state));
+      seen = JSON.stringify(state);
+      localStorage.setItem(KEY, seen);
       navigator.storage?.persist?.().catch(() => {});
     },
   };

@@ -1,6 +1,6 @@
 import {
-  ABILITIES, ABILITY_KEYS, CLASSES, DIFFICULTIES, MAX_SCORE, addDays, boost, canInspire, complete, dayKey, doneEntry,
-  editQuest, guessAbility, inspiration, isDue, parseBackup, perksFor, reopen, sheet as derive, signed,
+  ABILITIES, ABILITY_KEYS, CLASSES, DIFFICULTIES, MAX_SCORE, addDays, boost, canInspire, complete, doneEntry,
+  editQuest, gameDay, guessAbility, inspiration, isDue, parseBackup, perksFor, reopen, sheet as derive, signed,
 } from './rules.js';
 import { empty, openStore } from './store.js';
 import { defaultLook, faceOf, faces, portrait } from './hero.js';
@@ -15,7 +15,7 @@ const view = $('#view'), tabs = $('#tabs'), sheetEl = $('#sheet'), stage = $('#s
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const today = () => dayKey(new Date());
+const today = () => gameDay(Date.now());
 const dateOf = (day) => new Date(`${day}T12:00:00`);
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -144,7 +144,7 @@ function listView(s) {
   const { open, done, rest } = todayCards();
   const group = (title, list, due) => (list.length ? `<h3>${title}</h3><ul>${list.map((q) => questRow(q, due)).join('')}</ul>` : '');
   return `${topBar(s)}<section class="page">${fight()}<div class="head"><h2>${open.length ? `${plural(open.length, 'card')} to play` : 'Nothing left to play'}</h2>${open.length ? token() : ''}${viewSwitch()}</div>
-    ${open.length ? `<ul>${open.map((q) => questRow(q)).join('')}</ul>` : `<p class="tip">${done.length ? 'New cards at midnight.' : 'Add a quest to start your hand.'}</p>`}
+    ${open.length ? `<ul>${open.map((q) => questRow(q)).join('')}</ul>` : `<p class="tip">${done.length ? 'New cards at 4 am.' : 'Add a quest to start your hand.'}</p>`}
     ${group('On the table', done, true)}${group('On other days', rest, false)}</section>`;
 }
 
@@ -171,7 +171,7 @@ function handView(s) {
   } else {
     const earned = done.reduce((sum, q) => sum + doneEntry(state, q, shownDay).xp, 0);
     low = done.length
-      ? `<div class="over"><h2>Hand played out</h2><p class="story">${pageFor(state, shownDay).close ?? ''}</p><p>${earned} XP today. New cards at midnight.</p><div class="foot"><button type="button" class="quiet" data-act="new">Take on one more</button>${viewSwitch()}</div></div>`
+      ? `<div class="over"><h2>Hand played out</h2><p class="story">${pageFor(state, shownDay).close ?? ''}</p><p>${earned} XP today. New cards at 4 am.</p><div class="foot"><button type="button" class="quiet" data-act="new">Take on one more</button>${viewSwitch()}</div></div>`
       : `<div class="over">${cardBack()}<h2>${rest.length ? 'No cards today' : 'Your hand is empty'}</h2><p>${rest.length ? `${plural(rest.length, 'quest')} waiting for other days.` : 'Add one thing you want to get done.'}</p><button type="button" class="primary" data-act="new">Make a card</button>${rest.length ? viewSwitch() : ''}</div>`;
   }
   return `<div class="game">${topBar(s)}${fight(tableView(open, done))}${low}</div>`;
@@ -343,6 +343,15 @@ function openSheet(title, html) {
 }
 const closeSheet = () => sheetEl.close();
 
+/** On a phone, Enter in a form with choices below it only puts the keyboard away. */
+function enterCloses(input) {
+  input.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    input.blur();
+  });
+}
+
 const radios = (name, options, value, cls) => `<div class="${cls}">${options.map(([v, label, attrs = '']) =>
   `<label ${attrs}><input type="radio" name="${name}" value="${v}" ${String(v) === String(value) ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div>`;
 
@@ -360,6 +369,7 @@ function questSheet(q) {
     <button type="submit" class="primary">${isNew ? 'Add quest' : 'Save quest'}</button>
     ${isNew ? '' : `<button type="button" class="danger" data-act="delete" data-id="${q.id}">Delete quest</button>`}`);
   const title = $('#q-title', form), error = $('#q-error', form), days = $('.days', form);
+  enterCloses(title);
   let chosen = !isNew; // guess the ability from the words until the person chooses one
   const read = () => {
     const f = new FormData(form);
@@ -439,6 +449,7 @@ function bindHeroForm(form, box, { level, tier }, look, onDone) {
     $('.classes input:checked + span .portrait', form).outerHTML = portrait(h);
   };
   paint();
+  enterCloses($('#h-name', form));
   form.addEventListener('change', (e) => {
     if (e.target.name === 'cls') {
       const cls = e.target.value;
@@ -488,22 +499,62 @@ function welcome() {
 
 function backupSheet() {
   const form = openSheet('Backup', `
-    ${state.hero ? `<p>${store.kind === 'db' ? 'Your game is saved privately to your account.' : 'Your game is saved on this phone only. Copy it somewhere safe now and then.'}</p>
-    <button type="button" class="secondary" data-act="copy">Copy my game</button>` : ''}
-    <label class="field" for="b-text">Restore from a copy</label>
+    ${state.hero ? `<p>${store.kind === 'db' ? 'Your game is saved privately to your account.' : 'Your game is saved on this phone only. Save a backup somewhere safe now and then.'}</p>
+    <button type="button" class="secondary" data-act="share">Save a backup file</button>
+    <button type="button" class="quiet" data-act="copy">Copy it as text</button>` : ''}
+    <label class="field" for="b-file">Restore from a file</label>
+    <input id="b-file" type="file" accept=".txt,.json,text/plain,application/json">
+    <label class="field" for="b-text">Or paste the copied text</label>
     <textarea id="b-text" name="text" rows="5" autocapitalize="off" spellcheck="false" aria-describedby="b-error"></textarea>
     <p class="error" id="b-error" role="alert"></p>
     <button type="submit" class="primary">${state.hero ? 'Replace this game' : 'Restore game'}</button>`);
+  $('#b-file', form).onchange = async (e) => {
+    const file = e.target.files[0];
+    if (file) $('#b-text', form).value = await file.text();
+    $('#b-error', form).textContent = '';
+  };
   form.onsubmit = (e) => {
     e.preventDefault();
     const next = parseBackup($('#b-text', form).value);
-    if (!next) { $('#b-error', form).textContent = 'That is not a Road to Twenty backup. Paste the whole copied text.'; return; }
+    if (!next) { $('#b-error', form).textContent = 'That is not a Road to Twenty backup. Choose the backup file, or paste the whole copied text.'; return; }
     const before = state;
     closeSheet();
     commit(next);
     toast('Game restored.', before.hero ? 'Undo' : null, () => commit(before));
   };
 }
+async function shareBackup() {
+  const file = new File([JSON.stringify(state)], `road-to-twenty-${shownDay}.txt`, { type: 'text/plain' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); } catch (err) { if (err.name !== 'AbortError') toast('The backup was not saved.', 'Copy it instead', backupSheet); }
+    return;
+  }
+  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
+// An iPhone keeps the Home Screen app's saves apart from Safari's, so a hero made in the browser would be left behind.
+const inBrowserOnPhone = () => !window.claude && /iPhone|iPad|iPod/.test(navigator.userAgent)
+  && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
+function installFirst() {
+  tabs.hidden = true;
+  document.body.classList.remove('fixed');
+  const { hero } = state;
+  view.innerHTML = `<section class="install"><img src="icons/icon-192.png" alt=""><h1>${hero ? `Take ${esc(hero.name)} with you` : 'Add it to your Home Screen first'}</h1>
+    <p>${hero ? 'The Home Screen app keeps its own saves, so bring your hero across with a backup.' : 'The Home Screen app keeps its own saves. A hero you make here would not be in it.'}</p>
+    ${hero ? '<button type="button" class="primary" data-act="share">Save a backup file</button>' : ''}
+    <ol><li>Tap Share. On newer iPhones it is in the \u2022\u2022\u2022 menu.</li><li>Tap Add to Home Screen.</li><li>Open Road to Twenty from there${hero ? ' and tap Restore a backup' : ''}.</li></ol>
+    <button type="button" class="quiet" data-act="stay">${hero ? 'Keep playing here' : 'Play in the browser instead'}</button></section>`;
+}
+
+/** The saved text cannot be read. It is kept aside, and the player can restore a backup or begin again. */
+function damaged(raw) {
+  view.innerHTML = `<div class="empty boot"><h2>Your saved game is damaged</h2><p>It could not be read on this phone. Restore a backup, or start again. The damaged copy is kept.</p>
+    <button type="button" class="primary" data-act="backup">Restore a backup</button><button type="button" class="quiet" data-act="fresh">Start a new hero</button><button type="button" class="quiet" data-act="copy-damaged">Copy the damaged save</button></div>`;
+  actions['copy-damaged'] = () => navigator.clipboard.writeText(raw).then(() => toast('Copied.'), () => toast('Copying is blocked here.'));
+}
+
 async function copyBackup() {
   const text = JSON.stringify(state);
   try {
@@ -695,7 +746,7 @@ function chapterEnd() {
   stage.innerHTML = `<div class="tray level"><div class="flip${calm.matches ? '' : ' turning'}">${heroCard(state.hero, s.level, s.tier)}${cardBack()}</div>
     <h2 id="stage-title"><small>Chapter ${done.number} ends</small>${done.title}</h2><p class="story">${done.ending}</p>
     <p class="named">They call you ${esc(state.hero.name)} ${done.epithet}.</p>
-    <button type="button" class="primary" data-act="close-stage">Turn the page</button></div>`;
+    <button type="button" class="primary" data-act="close-stage">Turn the page</button>${store.kind === 'local' ? '<button type="button" class="quiet" data-act="share">Save a backup file</button>' : ''}</div>`;
   stage.repaint = null;
   stage.showModal();
 }
@@ -711,7 +762,7 @@ function raise(k) {
 
 function reopenQuest(id) {
   const q = state.quests.find((x) => x.id === id);
-  const day = shownDay; // Undo belongs to this day, even just past midnight
+  const day = shownDay; // Undo belongs to this day, even just past 4 am
   const { xp } = doneEntry(state, q, day);
   const next = reopen(state, q, day);
   const due = isDue(next, q, day); // its days may have been edited since it was played
@@ -758,6 +809,12 @@ const actions = {
   'edit-hero': editHero,
   backup: backupSheet,
   copy: copyBackup,
+  share: shareBackup,
+  stay: () => {
+    try { localStorage.setItem('daily-quest-browser', 'yes'); } catch { /* it asks again next time */ }
+    open();
+  },
+  fresh: () => welcome(),
   retry: () => location.reload(),
 };
 document.addEventListener('click', (e) => {
@@ -766,7 +823,7 @@ document.addEventListener('click', (e) => {
   else if (e.target === sheetEl) closeSheet();
 });
 
-/** At midnight, or when the app comes back to the front, move on to the new day. */
+/** At 4 am, or when the app comes back to the front, move on to the new day. */
 function checkDay() {
   if (document.hidden || shownDay === today() || stage.open || sheetEl.open) return;
   shownDay = today();
@@ -781,19 +838,36 @@ for (const el of [sheetEl, stage]) el.addEventListener('close', () => {
   if (unsaved) warnUnsaved(); // a message under a dialog cannot be seen
 });
 
+function open() {
+  if (inBrowserOnPhone() && !recall('daily-quest-browser')) installFirst();
+  else if (state.hero) { render(); chapterEnd(); } else welcome();
+}
+const takeIn = (remote) => {
+  state = remote;
+  if (state.hero && !$('.install', view)) render();
+};
+
 async function start() {
   try {
     store = await openStore();
-    state = await store.load((remote) => {
-      state = remote;
-      if (state.hero) render();
-    });
-  } catch {
+    state = await store.load(takeIn);
+  } catch (err) {
+    if (err.damaged) { store.watch(takeIn); damaged(err.damaged); return; }
     view.innerHTML = `<div class="empty boot"><h2>Your game did not load</h2><p>Nothing is lost. Check your connection and that you are signed in, then try again.</p><button type="button" class="primary" data-act="retry">Try again</button></div>`;
     return;
   }
-  if (state.hero) { render(); chapterEnd(); } else welcome();
+  open();
 }
 for (const k of ABILITY_KEYS) new Image().src = picture(k); // so that a new card never shows blank
 start();
-if ('serviceWorker' in navigator && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && !window.claude) {
+  // A new version waits until every file is in, then takes over while the app is out of sight.
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) reg.update().catch(() => {});
+      else if (reg.waiting && !stage.open && !sheetEl.open && state.hero) reg.waiting.postMessage('switch');
+    });
+  }).catch(() => {});
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && document.hidden) location.reload(); });
+}
