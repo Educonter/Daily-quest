@@ -1,7 +1,7 @@
 {
-  "name": "Daily Quest",
-  "short_name": "Daily Quest",
-  "description": "Play your day as a hand of cards, roll the die and level up your hero.",
+  "name": "Road to Twenty",
+  "short_name": "Road to Twenty",
+  "description": "Turn your chores into quests, fight the dragons they wake and take your hero to level twenty.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

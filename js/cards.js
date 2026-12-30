@@ -43,6 +43,14 @@ export function questCard(q, note = '', die = 0) {
   return `<span class="card" style="${suitStyle(q.ability)}">${face(picture(q.ability), rank, q.title, note, die ? stamp(die) : '')}</span>`;
 }
 
+/** A won thing shown as a card: gear, a beaten dragon or the pet. */
+export const prizeCard = (src, ability, title, note) => `<span class="card prize" style="${suitStyle(ability)}" aria-hidden="true">${face(src, glyph(ability), title, note)}</span>`;
+export const dragonPicture = (number) => `art/dragons/${((number - 1) % 12) + 1}.webp`;
+const HEADS = [45, 24, 20, 22, 72, 14, 20, 30, 22, 42, 40, 26]; // how far down each dragon's face is, in percent
+export const dragonFocus = (number) => `object-position:50% ${HEADS[(number - 1) % 12]}%`;
+export const gearPicture = (id) => `art/gear/${id}.webp`;
+export const petPicture = (stage) => `art/pet/${stage}.webp`;
+
 export function heroCard(hero, level, tier) {
   const { name, skills } = CLASSES[hero.cls];
   return `<span class="card hero tier${tier}" aria-hidden="true">${face(painting(hero), `<b>${level}</b>${glyph(skills[0])}`, hero.name || 'Your hero', `${RANKS[tier]} ${name}`)}</span>`;

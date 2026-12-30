@@ -4,9 +4,10 @@ import {
 } from './rules.js';
 import { empty, openStore } from './store.js';
 import { defaultLook, faceOf, faces, portrait } from './hero.js';
+import { ITEMS, SLOTS, hitFor, hoard, wear, wearing } from './hoard.js';
 import { epithet, finishedChapters, lineFor, pageFor, pages } from './tale.js';
 import { rollDice } from './dice.js';
-import { cardBack, describe, glyph, heroCard, picture, questCard, stamp, suitColor, suitStyle, titleClass } from './cards.js';
+import { cardBack, describe, dragonFocus, dragonPicture, gearPicture, glyph, heroCard, petPicture, picture, prizeCard, questCard, stamp, suitColor, suitStyle, titleClass } from './cards.js';
 import { mountHand } from './hand.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -128,13 +129,21 @@ const todayCards = () => {
 
 const viewSwitch = () => `<button type="button" class="switch" id="switch" data-act="switch" aria-label="${mode === 'hand' ? 'Show as a list' : 'Show as cards'}">${icon(mode === 'hand' ? ICONS.list : ICONS.hand)}</button>`;
 
+/** The dragon being fought. It is what the cards are thrown at, so the played ones lie in front of it. */
+function fight(inner = '') {
+  const { dragon } = hoard(state);
+  return `<section class="fight" style="${suitStyle(dragon.weak)}" aria-label="${esc(dragon.name)}, ${dragon.left} of ${dragon.max} health, weak to ${ABILITIES[dragon.weak].name}"><img src="${dragonPicture(dragon.number)}" style="${dragonFocus(dragon.number)}" alt="" draggable="false">
+    <p class="foe"><b>${dragon.name}</b><span>Weak to <i>${ABILITIES[dragon.weak].name}</i>${glyph(dragon.weak)}</span></p>${inner}${health(dragon)}</section>`;
+}
+const health = (d, from = d.left) => `<div class="hp" aria-hidden="true"><span><i style="transform:scaleX(${d.left / d.max});--from:${from / d.max}"></i></span><b>${d.left}</b></div>`;
+
 const D20 = '<svg class="d20" viewBox="0 0 44 44" aria-hidden="true"><path class="body" d="M22 1.500l18 10.300v20.400L22 42.500 4 32.200V11.800z"/><path class="edge" d="M22 1.500v9M4 11.800l18-1.300 18 1.300M22 10.500L11 29h22zM4 11.800L11 29M40 11.800L33 29M4 32.200L11 29l11 13.500L33 29l7 3.200"/></svg>';
 const token = () => (inspiration(state) ? `<button type="button" class="token" id="token" data-act="inspire" aria-pressed="${armed}" aria-label="Inspiration: roll two dice, keep the better">${D20}</button>` : '');
 
 function listView(s) {
   const { open, done, rest } = todayCards();
   const group = (title, list, due) => (list.length ? `<h3>${title}</h3><ul>${list.map((q) => questRow(q, due)).join('')}</ul>` : '');
-  return `${topBar(s)}<section class="page"><div class="head"><h2>${open.length ? `${plural(open.length, 'card')} to play` : 'Nothing left to play'}</h2>${open.length ? token() : ''}${viewSwitch()}</div>
+  return `${topBar(s)}<section class="page">${fight()}<div class="head"><h2>${open.length ? `${plural(open.length, 'card')} to play` : 'Nothing left to play'}</h2>${open.length ? token() : ''}${viewSwitch()}</div>
     ${open.length ? `<ul>${open.map((q) => questRow(q)).join('')}</ul>` : `<p class="tip">${done.length ? 'New cards at midnight.' : 'Add a quest to start your hand.'}</p>`}
     ${group('On the table', done, true)}${group('On other days', rest, false)}</section>`;
 }
@@ -142,7 +151,7 @@ function listView(s) {
 function tableView(open, done) {
   if (!done.length) {
     const page = pageFor(state, shownDay);
-    const words = page.rest ?? (state.log.length < 3 ? 'Done one? Flick its card up here' : page.open);
+    const words = page.rest ?? (state.log.length < 3 ? 'Done one? Flick its card at the dragon' : hoard(state).dragon.line);
     return `<div class="table"><p class="drop">${open.length ? words : ''}</p></div>`;
   }
   return `<div class="table"><ul class="played${open.length ? '' : ' full'}" aria-label="On the table" style="--n:${done.length}">${done.map((q, i) => {
@@ -165,7 +174,7 @@ function handView(s) {
       ? `<div class="over"><h2>Hand played out</h2><p class="story">${pageFor(state, shownDay).close ?? ''}</p><p>${earned} XP today. New cards at midnight.</p><div class="foot"><button type="button" class="quiet" data-act="new">Take on one more</button>${viewSwitch()}</div></div>`
       : `<div class="over">${cardBack()}<h2>${rest.length ? 'No cards today' : 'Your hand is empty'}</h2><p>${rest.length ? `${plural(rest.length, 'quest')} waiting for other days.` : 'Add one thing you want to get done.'}</p><button type="button" class="primary" data-act="new">Make a card</button>${rest.length ? viewSwitch() : ''}</div>`;
   }
-  return `<div class="game">${topBar(s)}${tableView(open, done)}${low}</div>`;
+  return `<div class="game">${topBar(s)}${fight(tableView(open, done))}${low}</div>`;
 }
 
 function showFront() {
@@ -175,7 +184,7 @@ function showFront() {
   if (!count) return;
   count.textContent = `${i + 1} of ${open.length}`;
   const can = canInspire(state, open[i], shownDay), using = armed && can;
-  $('#play').textContent = using ? 'Play with two dice' : 'Play card';
+  $('#play').textContent = using ? 'Roll two dice' : 'Play card';
   $('#play').setAttribute('aria-label', `Play ${open[i].title}${using ? ' with two dice' : ''}`);
   const coin = $('#token');
   if (coin) { coin.setAttribute('aria-pressed', using); coin.setAttribute('aria-disabled', !can); }
@@ -203,7 +212,7 @@ function wireHand() {
 function abilityList(s, canBoost) {
   const { skills } = CLASSES[state.hero.cls];
   return `<div class="abilities">${ABILITY_KEYS.map((k) => {
-    const inner = `<span class="chip">${glyph(k)}</span><span class="aname">${ABILITIES[k].name}${skills.includes(k) ? '<small>Trained</small>' : ''}</span>
+    const inner = `<span class="chip">${glyph(k)}</span><span class="aname">${ABILITIES[k].name}${skills.includes(k) ? '<small>Trained</small>' : ''}${s.gear[k] ? `<small>Gear +${s.gear[k]}</small>` : ''}</span>
       <strong>${s.scores[k]}</strong><span class="mod">${signed(s.bonus[k])}<span class="sr"> to rolls</span></span><span class="track" style="--p:${s.scores[k] / 20}"></span>`;
     return canBoost && s.scores[k] < MAX_SCORE
       ? `<button type="button" class="ability can" style="${suitStyle(k)}" id="boost-${k}" data-act="boost" data-id="${k}" aria-label="Raise ${ABILITIES[k].name} from ${s.scores[k]} to ${s.scores[k] + 1}">${inner}</button>`
@@ -214,12 +223,20 @@ function abilityList(s, canBoost) {
 function heroView(s) {
   const { hero } = state;
   const known = epithet(state, shownDay);
+  const won = hoard(state), on = wearing(state);
   const deeds = state.log.filter((e) => !e.undone).slice().sort((a, b) => b.at - a.at).slice(0, 12);
   const when = (day) => (day === shownDay ? 'Today' : day === addDays(shownDay, -1) ? 'Yesterday'
     : new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(dateOf(day)));
-  return `<header class="herohead">${heroCard(hero, s.level, s.tier)}<h1${known ? '' : ' class="sr"'}><span class="sr">${esc(hero.name)}</span> ${known ?? ''}</h1><p>Level ${s.level} ${CLASSES[hero.cls].name}</p>
+  return `<header class="herohead"><div class="doll">${slot('head', on)}${slot('hand', on)}${heroCard(hero, s.level, s.tier)}${slot('back', on)}${slot('off', on)}</div><h1${known ? '' : ' class="sr"'}><span class="sr">${esc(hero.name)}</span> ${known ?? ''}</h1><p>Level ${s.level} ${CLASSES[hero.cls].name}</p>
       <div class="xprow">${xpBar(s)}<span>${xpText(s)}</span></div></header>
     <section class="page">
+      ${petView(won.pet)}
+      <h2>Gear</h2>
+      <p class="tip">${won.items.length} of ${Object.keys(ITEMS).length} found. ${won.items.length ? 'Tap a piece to look at it or wear it.' : 'Each dragon you beat drops a piece.'}</p>
+      <ul class="bag">${Object.keys(ITEMS).map((id) => (won.items.includes(id)
+        ? `<li><button type="button" id="gear-${id}" data-act="gear" data-id="${id}" class="${on[ITEMS[id].slot] === id ? 'worn' : ''}" aria-label="${ITEMS[id].name}${on[ITEMS[id].slot] === id ? ', worn' : ''}"><img src="${gearPicture(id)}" alt=""></button></li>`
+        : `<li class="unknown"><img src="${gearPicture(id)}" alt="Not found yet"></li>`)).join('')}</ul>
+      ${won.slain.length ? `<h2>${plural(won.slain.length, 'dragon')} beaten</h2><ul class="trophies">${won.slain.slice(-12).reverse().map((d) => `<li><img src="${dragonPicture(d.number)}" alt=""><small>${d.name}</small></li>`).join('')}</ul>` : ''}
       <h2>${s.points ? `${plural(s.points, 'point')} to spend` : 'Abilities'}</h2>
       <p class="tip">${s.points ? 'Tap an ability to raise it. Every two points add +1 to its rolls.' : `You get a point each level. Training adds ${signed(s.prof)}.`}</p>
       ${abilityList(s, s.points > 0)}
@@ -229,6 +246,37 @@ function heroView(s) {
       ${deeds.length ? `<ul class="deeds">${deeds.map((e) => `<li><span class="chip" style="${suitStyle(e.ability)}">${glyph(e.ability)}</span><span class="what">${esc(e.title)}<small>${when(e.day)}, rolled ${e.die}</small></span><b>+${e.xp} XP</b></li>`).join('')}</ul>` : '<p class="tip">Nothing yet. Your finished quests will be listed here.</p>'}
       <div class="row"><button type="button" class="secondary" data-act="edit-hero">Edit hero</button><button type="button" class="secondary" data-act="backup">Back up or restore</button></div>
     </section>`;
+}
+
+const slot = (name, on) => (on[name]
+  ? `<button type="button" class="gearslot" style="grid-area:${name}" data-act="gear" data-id="${on[name]}" id="slot-${name}" aria-label="${SLOTS[name]}: ${ITEMS[on[name]].name}"><img src="${gearPicture(on[name])}" alt=""></button>`
+  : `<span class="gearslot" style="grid-area:${name}">${SLOTS[name]}</span>`);
+
+const STAGE_NAMES = { egg: 'Dragon egg', hatchling: 'Hatchling', drake: 'Drake', dragon: 'Dragon' };
+const petName = (pet) => pet.name || STAGE_NAMES[pet.stage];
+function petView(pet) {
+  if (!pet) return '';
+  return `<article class="petbox"><img src="${petPicture(pet.stage)}" alt=""><div><h2>${esc(petName(pet))}</h2>
+    <p>${pet.name ? `${STAGE_NAMES[pet.stage]}. ` : ''}${pet.help ? `Adds ${pet.help} damage to every hit.` : 'Warm to the touch.'}</p>
+    ${pet.next ? `<p>${pet.quests} of ${pet.next} quests until it ${pet.stage === 'egg' ? 'hatches' : 'grows'}</p><div class="xp" aria-hidden="true"><i style="transform:scaleX(${pet.quests / pet.next})"></i></div>` : '<p>Fully grown.</p>'}
+    <button type="button" class="link" id="name-pet" data-act="name-pet">${pet.name ? 'Rename' : 'Give it a name'}</button></div></article>`;
+}
+
+function gearSheet(id) {
+  const item = ITEMS[id], on = wearing(state)[item.slot] === id;
+  const form = openSheet(item.name, `<div class="gearbig"><img src="${gearPicture(id)}" alt=""></div><p class="story">${item.line}</p>
+    <p class="tip">${SLOTS[item.slot]}. +${item.bonus} to ${ABILITIES[item.ability].name} rolls while worn.</p>
+    <button type="submit" class="primary">${on ? 'Take it off' : 'Wear it'}</button>`);
+  form.onsubmit = (e) => { e.preventDefault(); closeSheet(); commit(wear(state, id)); };
+}
+
+function petSheet() {
+  const { pet } = hoard(state);
+  const form = openSheet('Name your dragon', `<label class="field" for="p-name">Name</label>
+    <input id="p-name" name="name" type="text" maxlength="20" autocomplete="off" enterkeyhint="done" value="${esc(pet.name)}">
+    <button type="submit" class="primary">Save name</button>`);
+  form.onsubmit = (e) => { e.preventDefault(); closeSheet(); commit({ ...state, hero: { ...state.hero, petName: $('#p-name', form).value.trim() } }); };
+  $('#p-name', form).focus();
 }
 
 function pageView(page, over) {
@@ -403,12 +451,12 @@ function editHero() {
 }
 
 const STARTERS = [
-  { title: 'Drink 8 glasses of water', ability: 'con', difficulty: 'easy' },
-  { title: 'Move for 30 minutes', ability: 'str', difficulty: 'medium' },
-  { title: 'Read 10 pages', ability: 'int', difficulty: 'easy' },
+  { title: 'Make the bed', ability: 'dex', difficulty: 'easy' },
+  { title: 'Wash the dishes', ability: 'con', difficulty: 'medium' },
+  { title: 'Take out the bins', ability: 'str', difficulty: 'easy' },
+  { title: 'Sort one pile of paper', ability: 'int', difficulty: 'easy' },
   { title: 'Plan tomorrow', ability: 'wis', difficulty: 'easy' },
   { title: 'Message a friend', ability: 'cha', difficulty: 'easy' },
-  { title: 'Practise a skill for 20 minutes', ability: 'dex', difficulty: 'medium' },
 ];
 function welcome() {
   tabs.hidden = true;
@@ -438,7 +486,7 @@ function backupSheet() {
   form.onsubmit = (e) => {
     e.preventDefault();
     const next = parseBackup($('#b-text', form).value);
-    if (!next) { $('#b-error', form).textContent = 'That is not a Daily Quest backup. Paste the whole copied text.'; return; }
+    if (!next) { $('#b-error', form).textContent = 'That is not a Road to Twenty backup. Paste the whole copied text.'; return; }
     const before = state;
     closeSheet();
     commit(next);
@@ -506,6 +554,7 @@ async function completeQuest(id, slot) {
   const lucky = inspiration(next) && !inspiration(state);
   if (entry.inspired) armed = false;
   const after = derive(next);
+  const foe = hoard(state).dragon, hit = hitFor(next, entry), foeAfter = hoard(next).dragon;
   commit(next); // saved before the show, so closing the app mid-roll loses nothing
   if (!rerolled) {
     toast(`Played again. Your roll of ${entry.die} stands.`);
@@ -513,6 +562,7 @@ async function completeQuest(id, slot) {
     return;
   }
 
+  const wins = [...prizes(hit), ...(after.level > before.level ? [() => levelUp(before, after)] : [])];
   stage.innerHTML = `<div class="tray"><h2 class="sr" id="stage-title">Rolling for ${esc(q.title)}</h2><div class="felt"><div class="thrown">${questCard(q, noteFor(q))}</div><canvas></canvas></div>
     <div class="result" aria-live="polite"></div></div>`;
   stage.showModal();
@@ -536,7 +586,7 @@ async function completeQuest(id, slot) {
   await roll.finished;
   stage.onclick = null;
   if (!card.isConnected) return; // closed mid-roll, and another card is already on the stage
-  if (!stage.open) { if (after.level > before.level) levelUp(before, after); return; }
+  if (!stage.open) { showWins(wins); return; }
   $('#stage-title', stage).remove();
 
   const told = lineFor(next, entry);
@@ -546,19 +596,55 @@ async function completeQuest(id, slot) {
     : `${entry.die} ${entry.bonus < 0 ? '\u2212' : '+'} ${Math.abs(entry.bonus)} ${ABILITIES[q.ability].name} = ${entry.total}. ${entry.outcome === 'success' ? `Beats ${entry.dc}` : `Needed ${entry.dc} for a bonus`}.`;
   const up = after.level > before.level;
   $('.result', stage).innerHTML = `<h2 id="stage-title" class="${entry.outcome}">${title}</h2><p class="story">${told.act} <em>${told.result}</em></p>
-    <p class="gain">+${entry.xp} XP${entry.extra ? `<small>${entry.extra} bonus</small>` : ''}</p>
+    <p class="gain">+${entry.xp} XP</p>
+    <div class="blow" style="${suitStyle(foe.weak)}"><img src="${dragonPicture(foe.number)}" alt=""><div><p><b>${hit.damage} damage</b>${hit.weak ? ' <em>Weak spot!</em>' : ''}</p>${health(hit.slain.length ? { max: foe.max, left: 0 } : foeAfter, foe.left)}<small>${foe.name}${hit.slain.length ? ' is beaten!' : ''}</small></div></div>
     <p class="sum">${kept}${why}</p>${lucky ? `<p class="lucky">${D20}You gain Inspiration</p>` : ''}
-    <button type="button" class="primary" autofocus>${up ? 'Level up' : 'Next card'}</button>`;
+    <button type="button" class="primary" autofocus>${hit.slain.length || hit.items.length ? 'See what you won' : up ? 'Level up' : 'Next card'}</button>`;
   const button = $('.result button', stage);
-  if (!up && !todayCards().open.length) button.textContent = 'Finish';
+  if (!wins.length && !todayCards().open.length) button.textContent = 'Finish';
   button.focus({ preventScroll: true });
   button.onclick = () => {
-    if (up) { levelUp(before, after); return; }
+    if (wins.length) { showWins(wins); return; }
     const last = card.getBoundingClientRect();
     stage.close();
     landCard(id, last, roll.rest);
     hand?.close(side);
   };
+}
+
+/** The moments that follow a roll, one screen each: a beaten dragon, found gear, the pet growing. */
+function prizes(hit) {
+  const { pet } = hoard(state);
+  const slain = [...hit.slain];
+  const list = hit.items.map((id) => {
+    const item = ITEMS[id], foe = item.gold ? null : slain.shift();
+    return { id, art: prizeCard(gearPicture(id), item.ability, item.name, `+${item.bonus} ${ABILITIES[item.ability].name}`), title: foe ? `${foe} beaten!` : 'You found gold!', text: item.line };
+  });
+  const { slain: all } = hoard(state);
+  for (const name of slain) {
+    const d = all.findLast((x) => x.name === name);
+    list.push({ art: prizeCard(dragonPicture(d.number), 'str', name, 'Beaten'), title: `${name} beaten!`, text: 'It had nothing left to drop.' });
+  }
+  if (hit.pet) list.push({
+    art: prizeCard(petPicture(hit.pet), pet.ability ?? 'cha', petName({ ...pet, stage: hit.pet }), pet.name ? STAGE_NAMES[hit.pet] : 'Your pet'),
+    title: { egg: 'It left an egg', hatchling: 'The egg hatched!', drake: 'It has grown!', dragon: 'Fully grown!' }[hit.pet],
+    text: hit.pet === 'egg' ? 'Finish quests to hatch it.' : `It now adds ${pet.help} damage to every hit.`,
+  });
+  return list.map((p) => () => {
+    stage.innerHTML = `<div class="tray level won"><div class="flip${calm.matches ? '' : ' turning'}">${p.art}${cardBack()}</div><h2 id="stage-title">${esc(p.title)}</h2><p class="story">${p.text}</p>
+      ${p.id ? '<button type="button" class="primary" data-act="won-wear">Wear it</button><button type="button" class="quiet" data-act="won-next">Keep it in the bag</button>' : '<button type="button" class="primary" data-act="won-next">Continue</button>'}</div>`;
+    stage.repaint = null;
+    stage.won = p.id;
+    if (!stage.open) stage.showModal();
+    stage.scrollTop = 0;
+    $('button', stage).focus({ preventScroll: true });
+  });
+}
+let winsLeft = [];
+function showWins(list) {
+  const [first, ...rest] = list;
+  winsLeft = rest;
+  if (first) first(); else stage.close();
 }
 
 function levelUp(before, after) {
@@ -620,6 +706,10 @@ function reopenQuest(id) {
 const actions = {
   quests: () => go('quests'),
   hero: () => go('hero'),
+  gear: gearSheet,
+  'name-pet': petSheet,
+  'won-next': () => showWins(winsLeft),
+  'won-wear': () => { commit(wear(state, stage.won)); showWins(winsLeft); },
   tale: () => { shownPages = 12; go('tale'); },
   earlier: () => { shownPages += 20; render(); },
   inspire: () => {

@@ -1,5 +1,5 @@
 // The hero's painted portraits. A look is one of the faces painted for the class.
-const FACES = { fighter: 2, barbarian: 2, rogue: 2, wizard: 1, cleric: 2, bard: 1 };
+const FACES = { fighter: 2, barbarian: 2, rogue: 2, wizard: 2, cleric: 2, bard: 2 };
 export const defaultLook = { face: 0 };
 
 export const faces = (cls) => Array.from({ length: FACES[cls] }, (_, i) => i);

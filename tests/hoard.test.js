@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as r from '../js/rules.js';
 import * as h from '../js/hoard.js';
-import { GEAR_ART, gearPicture, petPicture } from '../js/gear-art.js';
+import { existsSync } from 'node:fs';
+import { dragonPicture, gearPicture, petPicture } from '../js/cards.js';
+
+const painted = (path) => existsSync(new URL(`../${path}`, import.meta.url));
 
 const DAY = '2026-12-30';
 let clock = 0;
@@ -12,13 +15,12 @@ const empty = () => ({ v: 1, hero: { name: 'Bram', cls: 'fighter', boosts: {} },
 const add = (g, over) => ({ ...g, log: [...g.log, { id: `e${++clock}`, quest: `e${clock}`, title: 't', ability: 'int', day: DAY, at: clock, rolls: [10], die: 10, total: 10, outcome: 'success', xp: 1, ...over }] });
 const times = (g, n, over) => { for (let i = 0; i < n; i++) g = add(g, over); return g; };
 
-test('every item is drawn and won exactly once', () => {
+test('every item is painted and won exactly once', () => {
   const won = [...h._dragons.map((d) => d.item), 'crown', 'spatula', 'mug', 'laundry'];
   assert.deepEqual([...won].sort(), Object.keys(h.ITEMS).sort());
-  assert.deepEqual(Object.keys(GEAR_ART).sort(), Object.keys(h.ITEMS).sort());
-  for (const [id, i] of Object.entries(h.ITEMS)) assert.ok(h.SLOTS[i.slot] && r.ABILITIES[i.ability] && !gearPicture(id, i.slot).includes('undefined'));
-  for (const d of h._dragons) assert.ok(r.ABILITIES[d.weak]);
-  for (const stage of ['egg', 'hatchling', 'drake', 'dragon']) assert.ok(!petPicture({ stage, ability: 'wis' }).includes('undefined'));
+  for (const [id, i] of Object.entries(h.ITEMS)) assert.ok(h.SLOTS[i.slot] && r.ABILITIES[i.ability] && painted(gearPicture(id)));
+  h._dragons.forEach((d, i) => assert.ok(r.ABILITIES[d.weak] && painted(dragonPicture(i + 1))));
+  for (const stage of ['egg', 'hatchling', 'drake', 'dragon']) assert.ok(painted(petPicture(stage)));
 });
 test('rolls are damage, doubled by a critical and by a weakness', () => {
   let g = add(empty(), {});
