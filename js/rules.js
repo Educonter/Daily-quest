@@ -1,5 +1,7 @@
 // Game rules. Pure functions: no DOM, no clock, no storage, so they can be tested in Node.
 
+import { gearBonus } from './hoard.js';
+
 export const ABILITIES = {
   str: { name: 'Strength', hint: 'Workouts, lifting, chores' },
   dex: { name: 'Dexterity', hint: 'Practice, craft, tidying' },
@@ -70,15 +72,16 @@ export function sheet(state) {
   const prof = proficiency(level);
   const scores = {};
   const bonus = {};
+  const gear = gearBonus(state);
   for (const k of ABILITY_KEYS) {
     scores[k] = Math.min(MAX_SCORE, cls.scores[k] + (hero.boosts?.[k] || 0));
-    bonus[k] = modifier(scores[k]) + (cls.skills.includes(k) ? prof : 0);
+    bonus[k] = modifier(scores[k]) + (cls.skills.includes(k) ? prof : 0) + (gear[k] || 0);
   }
   const spent = ABILITY_KEYS.reduce((n, k) => n + (hero.boosts?.[k] || 0), 0);
   const floor = xpForLevel(level);
   const next = level < MAX_LEVEL ? xpForLevel(level + 1) : null;
   return {
-    xp, level, prof, scores, bonus, floor, next,
+    xp, level, prof, scores, bonus, gear, floor, next,
     progress: next === null ? 1 : (xp - floor) / (next - floor),
     points: Math.max(0, level - 1 - spent),
     tier: tierFor(level),

@@ -10,6 +10,9 @@ It is a web app that installs to the Home Screen, opens full screen and works of
 - **Finishing a quest rolls a d20** and adds your bonus for that ability. Beat 10, 13 or 16 for half as much XP again. A critical doubles it. A bad roll never costs anything.
 - **The tale**: each finished quest writes one line of the day's page. Its ability is how the hero acts, its roll is how that goes. Five played days make a chapter, and the ability played most in it names the hero. Missed days cost no pages.
 - **Inspiration**: a natural 1 earns it, one at a time. Spend it before a roll to throw two dice and keep the better one.
+- **Dragons**: every roll also hits the current chore dragon, twice as hard with a critical and again with its weakness. There is no deadline and it never hits back. Each of the twelve leaves a piece of gear.
+- **Gear** is worn in four slots and adds 1 to rolls for one ability. The 1st, 3rd, 6th and 10th natural 20 find golden gear, which adds 2.
+- **The pet** is an egg from the first dragon. It hatches after 5 quests, grows at 25 and 80, takes its colour from the ability that hatched it, and joins the fight.
 - **Reopening a quest** takes its XP back. Finishing it again that day keeps the first roll.
 - **Levels** go from 1 to 20, at 100, 300, 600, 1,000 XP and so on. Each level gives one ability point, up to a score of 20.
 - **Class perks** arrive at levels 3, 7, 11 and 15. The hero's gear changes at 5, 11 and 17.
@@ -27,6 +30,6 @@ npm start   # http://localhost:8080
 npm test    # game rules
 ```
 
-`js/rules.js` holds all the game rules as pure functions, `js/tale.js` the story and its words, `js/app.js` the screens, `js/cards.js` the card faces, `js/hand.js` the fanned hand, `js/dice.js` the 3D die, `js/hero.js` the portrait and `js/store.js` saving. `DESIGN.md` has the visual rules. When you add a file, list it in `sw.js` so that it works offline.
+`js/rules.js` holds all the game rules as pure functions, `js/tale.js` the story and its words, `js/hoard.js` dragons, gear and the pet, `js/gear-art.js` their drawings, `js/app.js` the screens, `js/cards.js` the card faces, `js/hand.js` the fanned hand, `js/dice.js` the 3D die, `js/hero.js` the portrait and `js/store.js` saving. `DESIGN.md` has the visual rules. When you add a file, list it in `sw.js` so that it works offline.
 
 The display font is Rakkas, under the SIL Open Font License (`fonts/LICENSE.txt`).
