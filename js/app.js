@@ -141,7 +141,7 @@ function encounter() {
   const { dragon } = hoard(state), trick = trickFor(shownDay);
   return `<section class="encounter" aria-label="${esc(dragon.name)}, ${dragon.left} of ${dragon.max} hit points, vulnerable to ${ABILITIES[dragon.weak].name}">
     <button type="button" class="foe" id="foe" data-act="beast" data-id="${dragon.id}" aria-label="Read about ${esc(dragon.name)}"><img src="${beastPicture(dragon.id)}" alt="">${shield(dragon.ac)}
-      <span class="name"><b>${dragon.name}</b><i>${dragon.kind}</i></span></button>
+      <span class="name"><b>${dragon.name}</b><i>${dragon.line}</i></span></button>
     <div class="stats">${hpBar(dragon)}<p class="weak"><b>Vulnerable</b> to ${ABILITIES[dragon.weak].name}. ${trick ? `${spark}<b>${trick.name}</b> ${trick.line}` : ''}</p></div></section>`;
 }
 
@@ -174,7 +174,7 @@ function abilitiesPart(s) {
   for (const e of state.log) if (!e.undone) { const k = skillFor(e); used[k] = (used[k] ?? 0) + 1; }
   return `<p class="tip">${s.points ? `<b>${plural(s.points, 'point')} to spend.</b> Tap an ability to raise it. Every two points add +1.` : 'Big numbers are what you add to a roll. You get a point each level.'}</p>
     ${abilityTiles(s, s.points > 0)}
-    <h2>Skills</h2><p class="tip">Filled: your class is proficient. Outlined: from your background. The count is how often you used it.</p>
+    <h2>Skills</h2><p class="tip">Filled: your class adds its proficiency. Outlined: from your background, for color. A quest rolls with its own ability, so its bonus can differ from the one here. The count is how often you used it.</p>
     <ul class="skills">${Object.entries(SKILLS).map(([k, sk]) => `<li><i class="${trained.includes(sk.ability) ? 'on' : taught.includes(k) ? 'half' : ''}"></i><small>${sk.ability}</small><span>${sk.name}</span>${used[k] ? `<small>${used[k]}\u00d7</small>` : ''}<b>${signed(s.bonus[sk.ability])}</b></li>`).join('')}</ul>`;
 }
 
@@ -202,7 +202,7 @@ function petView(pet) {
 function featuresPart(s) {
   const { hero } = state, cls = CLASSES[hero.cls], species = SPECIES[speciesOf(hero)], past = BACKGROUNDS[hero.background];
   return `<h2>${cls.name} features</h2><p class="tip">${cls.line} Subclass: ${cls.subclass}. Hit die: d${cls.hitDie}. Features marked <em>In play</em> change your rolls; the rest are who you are.</p>
-    <ol class="perks">${perksFor(hero.cls).map((p) => `<li class="${s.level >= p.level ? 'got' : ''} ${p.type}">${hex(p.level, 'hex')}<div><b>${p.name}</b>${p.type === 'perk' ? '<em>In play</em>' : ''}<p>${p.text}</p></div></li>`).join('')}</ol>
+    <ol class="perks">${perksFor(hero.cls).map((p) => `<li class="${s.level >= p.level ? 'got' : ''} ${p.type}">${hex(p.level, 'hex')}<div><b>${p.name}</b>${p.type !== 'perk' ? '' : s.level >= p.level ? '<em>In play</em>' : `<em class="later">At level ${p.level}</em>`}<p>${p.text}</p></div></li>`).join('')}</ol>
     <h2>${species.name}</h2><p><b>${species.trait}.</b> ${species.line}</p>
     ${past ? `<h2>${past.name}</h2><p><b>${past.trait}.</b> ${past.line}</p>` : '<h2>Background</h2><p class="tip">What did you do before the chores?</p><button type="button" class="secondary" data-act="edit-hero">Choose a background</button>'}`;
 }
@@ -251,9 +251,9 @@ function beastsView() {
 
 function beastSheet(id) {
   const m = MONSTERS.find((x) => x.id === id), { dragon } = hoard(state), here = dragon.id === id;
-  const item = here ? dragon.item : null;
-  openSheet(m.name, `<img class="plateart" src="${beastPicture(id)}" alt=""><article class="statblock"><h3>${m.name}</h3><p><i>${m.kind}</i></p>
-    <hr><p><b>AC</b> ${m.ac} <b>CR</b> ${m.cr}</p>${here ? `<p><b>HP</b> ${dragon.left} of ${dragon.max}</p>` : ''}<p><b>Vulnerable to</b> ${ABILITIES[m.weak].name}</p>${item ? `<p><b>Guards</b> ${ITEMS[item].name}</p>` : ''}
+  const item = here ? dragon.item : null, name = here ? dragon.name : m.name;
+  openSheet(name, `<img class="plateart" src="${beastPicture(id)}" alt=""><article class="statblock"><h3>${name}</h3><p><i>${m.kind}</i></p>
+    <hr><p><b>AC</b> ${m.ac} <b>CR</b> ${m.cr}</p>${here ? `<p><b>HP</b> ${dragon.left} of ${dragon.max}</p>` : ''}<p><b>Vulnerable to</b> ${ABILITIES[m.weak].name}</p>${item ? `<p><b>Guards</b> ${ITEMS[item].name}</p>` : ''}${here && dragon.polish ? `<p><b>Improves</b> ${ITEMS[dragon.polish].name}</p>` : ''}
     <hr>${m.traits.map((t) => `<p><b><i>${t.name}.</i></b> ${t.text}</p>`).join('')}<h4>Lore</h4><p>${m.lore}</p><p><i>${m.line}</i></p></article>`, 'Close');
 }
 

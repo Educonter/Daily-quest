@@ -178,3 +178,6 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline-offset:0
 /* the four figures and the level portrait keep their fit with large text and on short phones */
 .vitals dt{font-size:min(.72rem,3vw);letter-spacing:0}
 .ascend img{max-height:24dvh;object-position:50% 0}
+
+.perks em.later{color:var(--soft);border-color:var(--line)}
+.perks li:not(.got){opacity:.75}
