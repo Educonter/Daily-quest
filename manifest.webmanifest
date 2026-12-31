@@ -1,14 +1,14 @@
 {
   "name": "Road to Twenty",
   "short_name": "Road to Twenty",
-  "description": "Turn your chores into quests, fight the dragons they wake and take your hero to level twenty.",
+  "description": "Turn your chores into quests, fight the monsters they wake and take your hero to level twenty.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#261232",
-  "theme_color": "#261232",
+  "background_color": "#0f1519",
+  "theme_color": "#0f1519",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

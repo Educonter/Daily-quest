@@ -4,7 +4,7 @@ import * as r from '../js/rules.js';
 import * as h from '../js/hoard.js';
 import { elderName } from '../js/monsters.js';
 import { existsSync } from 'node:fs';
-import { dragonPicture, gearPicture, petPicture } from '../js/cards.js';
+import { beastPicture, gearPicture, petPicture } from '../js/art.js';
 
 const painted = (path) => existsSync(new URL(`../${path}`, import.meta.url));
 
@@ -17,13 +17,12 @@ const add = (g, over) => ({ ...g, log: [...g.log, { id: `e${++clock}`, quest: `e
 const times = (g, n, over) => { for (let i = 0; i < n; i++) g = add(g, over); return g; };
 
 // Waiting for their pictures. Empty this list when they are painted.
-const UNPAINTED = ['bagofholding', 'elvencloak', 'wingedboots', 'flametongue', 'staffoffire', 'ringofprotection', 'dwarvenplate', 'vorpalsword'];
 
 test('every item is painted and won exactly once', () => {
   const won = [...h.MONSTERS.map((d) => d.item), 'crown', 'spatula', 'mug', 'laundry'];
   assert.deepEqual([...won].sort(), Object.keys(h.ITEMS).sort());
-  for (const [id, i] of Object.entries(h.ITEMS)) assert.ok(h.SLOTS[i.slot] && r.ABILITIES[i.ability] && i.kind && i.rarity && (UNPAINTED.includes(id) || painted(gearPicture(id))), id);
-  h.MONSTERS.forEach((d, i) => assert.ok(r.ABILITIES[d.weak] && painted(dragonPicture(i + 1))));
+  for (const [id, i] of Object.entries(h.ITEMS)) assert.ok(h.SLOTS[i.slot] && r.ABILITIES[i.ability] && i.kind && i.rarity && painted(gearPicture(id)), id);
+  for (const d of h.MONSTERS) assert.ok(r.ABILITIES[d.weak] && painted(beastPicture(d.id)), d.id);
   for (const stage of ['egg', 'hatchling', 'drake', 'dragon']) assert.ok(painted(petPicture(stage)));
 });
 test('twenty monsters, each with a full stat block', () => {

@@ -57,8 +57,8 @@ function drawDie(ctx, M, x, y, size, [h, s, l]) {
     const m = apply(M, f.mid), r = apply(M, f.right), u = apply(M, f.up);
     ctx.save();
     ctx.transform(r[0], -r[1], -u[0], u[1], x + m[0] * size, y - m[1] * size);
-    ctx.fillStyle = '#1d0d26';
-    ctx.font = `400 ${size * 0.46}px Rakkas, Georgia, serif`;
+    ctx.fillStyle = '#14100c';
+    ctx.font = `700 ${size * 0.44}px 'Alegreya SC', Georgia, serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(f.value, 0, size * 0.03);
