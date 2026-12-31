@@ -24,7 +24,7 @@ test('twelve classes, with every ability the main one of some class', () => {
     assert.ok([6, 8, 10, 12].includes(c.hitDie) && c.subclass && c.line);
     const levels = r.perksFor(cls).map((p) => p.level);
     assert.deepEqual(levels, [...levels].sort((a, b) => a - b));
-    assert.equal(r.perksFor(cls).filter((p) => p.type === 'perk').length, 6);
+    assert.equal(r.perksFor(cls).filter((p) => p.type === 'perk').length, 4);
     assert.ok(r.perksFor(cls).filter((p) => p.type === 'feature').every((p) => p.name && p.text && p.level >= 1 && p.level <= 20));
   }
 });

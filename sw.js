@@ -1,6 +1,6 @@
 // Works offline. Every release has its own cache, filled completely before it takes over, so versions never mix.
 // The list below is written by tools/release.mjs. Run `npm run release` after changing any file in it.
-const RELEASE = '03a964f75d4b016a';
+const RELEASE = 'ed247933481fab37';
 const FILES = {
   './': 'f6df1f28bf68aa80',
   'manifest.webmanifest': 'a55ddfc01d784928',
@@ -126,7 +126,7 @@ const FILES = {
   'js/hoard.js': '18aaf5fa1c3bf4e2',
   'js/lore.js': '124913185d6b7973',
   'js/monsters.js': '8ff4525f531b18b3',
-  'js/rules.js': 'ba192058d99d4454',
+  'js/rules.js': 'b722e1d4c72d46f8',
   'js/sound.js': 'e2720e5da6c51ae5',
   'js/store.js': '82c6a47ea1dc359c',
   'js/tale.js': '0c008a46f9ea7a17',
