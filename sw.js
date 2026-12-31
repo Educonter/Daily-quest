@@ -1,6 +1,6 @@
 // Works offline. Every release has its own cache, filled completely before it takes over, so versions never mix.
 // The list below is written by tools/release.mjs. Run `npm run release` after changing any file in it.
-const RELEASE = '2317713b001329c5';
+const RELEASE = '239ee3c0465adaf4';
 const FILES = {
   './': '94967f86067f2ac7',
   'manifest.webmanifest': '00a2272baab248ad',
@@ -78,12 +78,14 @@ const FILES = {
   'js/dice.js': '686816f041ef4aea',
   'js/hand.js': '53769bc9cebb11cc',
   'js/hero.js': 'd2c992904ff64cb3',
-  'js/hoard.js': 'd532876955b2b5cb',
-  'js/rules.js': 'e90dce0e2e5b9f86',
+  'js/hoard.js': '18aaf5fa1c3bf4e2',
+  'js/lore.js': '124913185d6b7973',
+  'js/monsters.js': '8ff4525f531b18b3',
+  'js/rules.js': 'ba192058d99d4454',
   'js/sound.js': 'e2720e5da6c51ae5',
   'js/store.js': '82c6a47ea1dc359c',
-  'js/tale.js': 'd61a44a84198dff0',
-  'js/tricks.js': 'f9ea5644a743f426',
+  'js/tale.js': '0c008a46f9ea7a17',
+  'js/tricks.js': '3c0a6e74d66bc3e5',
 };
 
 const PREFIX = 'daily-quest-';

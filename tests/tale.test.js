@@ -9,7 +9,7 @@ const die = (...n) => () => (n.shift() - 1) / 20;
 let clock = 0;
 const play = (g, id, ability, day, rolls = [10], inspire = false) => r.complete(g, q(id, ability), day, die(...rolls), ++clock, inspire).state;
 const D = (n) => r.addDays('2026-12-01', n);
-const { CHAPTERS, AGAIN, TURNS } = t._content;
+const { CHAPTERS, AGAIN, TURNS, SIGNATURES } = t._content;
 
 test('every scene is complete, and every line is short enough for a phone', () => {
   for (const c of CHAPTERS) {
@@ -18,7 +18,7 @@ test('every scene is complete, and every line is short enough for a phone', () =
     for (const s of c.scenes) for (const k of [...r.ABILITY_KEYS, 'open', 'good', 'rough']) assert.ok(s[k] && s[k].length <= 125, `${s.title} ${k}`);
   }
   const acts = [...CHAPTERS.flatMap((c) => c.scenes.flatMap((s) => r.ABILITY_KEYS.map((k) => s[k]))), ...Object.values(AGAIN).flat()];
-  for (const a of [...acts, ...Object.values(TURNS).flat()]) assert.ok(a.length <= 90, a);
+  for (const a of [...acts, ...Object.values(TURNS).flat(), ...Object.values(SIGNATURES).flat()]) assert.ok(a.length <= 90, a);
   assert.equal(new Set(acts).size, acts.length);
 });
 test('a page opens before its first line and gains one line per quest', () => {
@@ -72,10 +72,10 @@ test('five pages finish a chapter and name the hero after what they did most', (
 });
 test('after the last chapter the road starts again', () => {
   let g = empty();
-  for (let i = 0; i < 46; i++) g = play(g, 'a', 'cha', D(i));
-  assert.equal(t.pages(g)[40].title, t.pages(g)[0].title);
-  assert.equal(t.pages(g)[40].chapter.number, 9);
-  assert.equal(t.finishedChapters(g).length, 9);
+  for (let i = 0; i < CHAPTERS.length * 5 + 6; i++) g = play(g, 'a', 'cha', D(i));
+  assert.equal(t.pages(g)[CHAPTERS.length * 5].title, t.pages(g)[0].title);
+  assert.equal(t.pages(g)[CHAPTERS.length * 5].chapter.number, CHAPTERS.length + 1);
+  assert.equal(t.finishedChapters(g).length, CHAPTERS.length + 1);
 });
 test('a natural 1 earns Inspiration, and it buys one second die', () => {
   let g = play(empty(), 'a', 'int', D(0), [1]);
@@ -105,4 +105,12 @@ test('Inspiration waits when the class already rolls two dice', () => {
   assert.equal(r.canInspire(g, q('a', 'str'), D(0)), false);
   g = play(g, 'a', 'str', D(0), [4, 9], true);
   assert.equal(r.inspiration(g), true);
+});
+test('a critical shows what the class can do, and older pages keep their words', () => {
+  assert.deepEqual(Object.keys(SIGNATURES).sort(), Object.keys(r.CLASSES).sort());
+  const crits = (day) => { let g = empty(); for (const id of ['a', 'b', 'c', 'd']) g = play(g, id, 'int', day, [20]); return t.pageFor(g, day).lines.map((l) => l.result); };
+  const now = crits('2027-01-01');
+  assert.ok(now.slice(0, 3).every((x) => SIGNATURES.fighter.includes(x)) && TURNS.crit.includes(now[3]));
+  assert.equal(new Set(now).size, 4);
+  assert.ok(crits('2026-12-31').every((x) => TURNS.crit.includes(x)));
 });

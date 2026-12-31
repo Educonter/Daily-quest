@@ -82,6 +82,79 @@ const CHAPTERS = [
     },
   },
   {
+    title: 'The Dungeon Under the Bakery',
+    scenes: [
+      {
+        title: 'A Job at the Tavern',
+        open: 'A hooded figure in the corner of the tavern has a job for you. It is the baker. There is a dungeon in her cellar.',
+        str: 'You move the flour sacks off the trapdoor.',
+        dex: 'You pick the lock while she is still looking for the key.',
+        con: 'You finish the stew first. Nobody should enter a dungeon hungry.',
+        int: 'You ask for a map, a fee and the history of the building.',
+        wis: 'You ask why she whispers when the tavern is empty.',
+        cha: 'You talk the bard, the dwarf and the cook\u2019s cat into a party.',
+        good: 'You go down at dusk with rope, torches and a warm loaf each.',
+        rough: 'You go down at dusk with one torch. The cat goes first.',
+      },
+      {
+        title: 'Ten Feet of Corridor',
+        open: 'The corridor is ten feet wide and very clean. In a dungeon, clean is a warning.',
+        str: 'You wedge the crushing walls open with a church pew.',
+        dex: 'You cross on the edges of the tiles and touch nothing twice.',
+        con: 'You take the dart in the arm and ask if there are any more.',
+        int: 'You prod every stone with a ten-foot pole.',
+        wis: 'You notice that the torches lean toward the left-hand wall.',
+        cha: 'You ask the skeleton by the door what it would do differently.',
+        good: 'Behind the left-hand wall is a stair, and on it a very lost goblin.',
+        rough: 'You set off every trap there is. The corridor is now quite safe.',
+      },
+      {
+        title: 'The Chest in the Empty Room',
+        open: 'One room, one treasure chest, no dust on the lid. It appears to be breathing.',
+        str: 'You sit on the lid until it is ready to talk.',
+        dex: 'You toss a crust, and it snaps the crust out of the air.',
+        con: 'You let it chew your boot, and wait for it to get bored.',
+        int: 'You ask for its hinges in writing.',
+        wis: 'You see that it is only hungry, and a little embarrassed.',
+        cha: 'You tell it that it makes a wonderful chest.',
+        good: 'The mimic joins the party. It carries everything, and asks for bread.',
+        rough: 'The mimic keeps your left boot, and gives you a silver spoon for it.',
+      },
+      {
+        title: 'Roll for Initiative',
+        open: 'Three skeletons stand up at once. They have been down here so long that they apologise for the mess.',
+        str: 'You swing the bench. It is not elegant, but it is a bench.',
+        dex: 'You are behind them before the first one finds its sword.',
+        con: 'You hold the doorway, and go on holding it.',
+        int: 'You shout which bone goes where, and they stop to check.',
+        wis: 'You hold up a light, and ask them who they were.',
+        cha: 'You suggest that everybody sits down.',
+        good: 'They were bakers. By midnight there is a rota.',
+        rough: 'You take a short rest behind a barrel. So do they. It becomes a truce.',
+      },
+      {
+        title: 'The Last Room',
+        open: 'At the very bottom is a dragon, curled around an oven that has not been lit in two hundred years.',
+        str: 'You haul the fallen stones out of the chimney.',
+        dex: 'You take the thorn out from under its claw in one clean move.',
+        con: 'You carry coal down all ninety-one steps.',
+        int: 'You read the runes on the oven door. They are a recipe.',
+        wis: 'You ask what it has been guarding, and it needs a moment.',
+        cha: 'You introduce the dragon to the baker.',
+        good: 'The dragon breathes, the oven roars, and the whole street wakes to the smell.',
+        rough: 'The first loaves are charcoal. The dragon is so proud that you eat two.',
+      },
+    ],
+    endings: {
+      str: 'The chimney draws beautifully. Some of those stones are now a bench.',
+      dex: 'The dragon still holds out its claw when you visit, just in case.',
+      con: 'There are ninety-one steps. You are the only one who has counted twice.',
+      int: 'The recipe is on the wall upstairs. You corrected the salt.',
+      wis: 'It had been keeping the oven for someone. It says that you will do.',
+      cha: 'The sign now says BAKER AND DRAGON, and the queue goes round the well.',
+    },
+  },
+  {
     title: 'A Lamp in the Marsh',
     scenes: [
       {
@@ -374,6 +447,79 @@ const CHAPTERS = [
     },
   },
   {
+    title: 'The Wizard Who Would Not Tidy',
+    scenes: [
+      {
+        title: 'The Tower Leans',
+        open: 'The tower leans because of what is in it. The wizard has not thrown out a scroll since the last age.',
+        str: 'You set your back to the tower and tell it to stand up straight.',
+        dex: 'You climb the ivy to the only window that is not full.',
+        con: 'You knock for an hour and a half.',
+        int: 'You answer the riddle on the door, and correct its grammar.',
+        wis: 'You wait for the door to feel ready.',
+        cha: 'You tell the door knocker about your journey. It loves a journey.',
+        good: 'The door opens as far as the boxes allow.',
+        rough: 'You arrive down the chimney. The wizard thanks you for sweeping it.',
+      },
+      {
+        title: 'The Unseen Servant',
+        open: 'An invisible servant has been dusting the same shelf for sixty years. Nobody told it to stop.',
+        str: 'You lift the shelf away, and it finds the next one.',
+        dex: 'You dust beside it until you can tell where it is.',
+        con: 'You keep it company for the whole of the night shift.',
+        int: 'You look up the spell. It should have lasted an hour.',
+        wis: 'You say thank you to the empty air.',
+        cha: 'You ask what it would like to be called.',
+        good: 'It takes your hand, or something does, and shows you the back stairs.',
+        rough: 'It dusts you, thoroughly, and moves on. It is progress.',
+      },
+      {
+        title: 'Wild Magic on the Landing',
+        open: 'Forty half-finished spells live on the landing. One of them has just turned your hat into a duck.',
+        str: 'You put the lid on the biggest one and lean.',
+        dex: 'You dodge the green one, the blue one and the duck.',
+        con: 'You are a potted fern for one minute. You wait it out.',
+        int: 'You finish the sentences, one spell at a time.',
+        wis: 'You open the window and let the unhappy ones go.',
+        cha: 'You tell the duck that it was always a good hat.',
+        good: 'Thirty-nine fizzle out politely. The last becomes a night light.',
+        rough: 'Everything on the landing is now slightly purple. So are you, until Friday.',
+      },
+      {
+        title: 'The Familiar\u2019s Complaint',
+        open: 'The wizard\u2019s owl has a list of grievances. It has been waiting for somebody with a pencil.',
+        str: 'You carry out the forty cages it never wanted.',
+        dex: 'You mend its perch without ruffling one feather.',
+        con: 'You hear the whole list, including the appendix.',
+        int: 'You sort it by year, and then by feather.',
+        wis: 'You notice that every item is the same one, worded differently.',
+        cha: 'You read it to the wizard, and do all the voices.',
+        good: 'The wizard says sorry. The owl asks to have it in writing, and gets it.',
+        rough: 'The owl strikes out one item. There are two hundred left. It is a start.',
+      },
+      {
+        title: 'The Wish at the Bottom of the Box',
+        open: 'Under the last box is a ring with one wish left in it. The wizard had been saving it for something important.',
+        str: 'You hold the box steady while the wizard decides.',
+        dex: 'You catch the ring as it rolls for the drain.',
+        con: 'You sit up all night with the wizard and a pot of tea.',
+        int: 'You read the wish for loopholes. There are nine.',
+        wis: 'You ask what the wizard would do without one.',
+        cha: 'You say that it can be a small wish. Most of the good ones are.',
+        good: 'The wizard wishes for one clear table. You all have breakfast at it.',
+        rough: 'The wizard puts the ring back in the box. But the box goes on a shelf.',
+      },
+    ],
+    endings: {
+      str: 'The tower stands straight. Visitors say that they miss the lean.',
+      dex: 'The duck went back to being a hat, mostly.',
+      con: 'The wizard still keeps your cup out, next to the good teapot.',
+      int: 'All forty spells are finished. One of them is named after you.',
+      wis: 'The servant has a name and Thursdays off.',
+      cha: 'The door knocker tells everyone about your journey. It has added a dragon.',
+    },
+  },
+  {
     title: 'The War of the Two Hedges',
     scenes: [
       {
@@ -637,6 +783,23 @@ const TURNS = {
   ],
 };
 
+// A natural or widened critical shows what the hero's class can do. The powers are the ones the rules give that class.
+const SIGNATURES = {
+  fighter: ['Action Surge: you do it once more before anyone has blinked.', 'You find the perfect stance, and the world politely moves aside.', 'Second Wind. You grin, and finish the job.'],
+  barbarian: ['You Rage. Briefly, and at exactly the right thing.', 'You roar, and it does as it is told.', 'You throw caution at it. Caution lands beautifully.'],
+  rogue: ['Sneak Attack. It never knew you were there.', 'Cunning Action: it is done, and you are back in your chair.', 'You do it with one hand. The other is picking a lock, for fun.'],
+  wizard: ['Mage Hand holds one end, and you hold the other. Flawless.', 'You cast Prestidigitation, and everything smells of lemons.', 'You cast Magic Missile. It cannot miss, and it does not.'],
+  cleric: ['You cast Guidance on yourself. It turns out that you knew the way.', 'A warm light comes down. It seems to approve.', 'You cast Bless, and even the furniture stands taller.'],
+  bard: ['Vicious Mockery. It is so ashamed that it does itself.', 'You inspire everybody in earshot, and one passing horse.', 'You hit a high note, and the whole thing falls into place.'],
+  druid: ['Wild Shape. A bear does it, and does it well.', 'You cast Druidcraft, and it blooms.', 'The roots come up to help. They were only waiting to be asked.'],
+  monk: ['Flurry of Blows. It is over in one breath.', 'You do it so calmly that it apologises.', 'You step on the wind, and are finished before you land.'],
+  paladin: ['Divine Smite. There is a bell, and light, and then it is done.', 'You renew your oath, out loud, and it gives way.', 'Your armour gleams. Somebody faints a little.'],
+  ranger: ['Hunter\u2019s Mark. It had nowhere left to hide.', 'You read the tracks, and are waiting for it when it arrives.', 'One arrow, one try. You do not even look.'],
+  sorcerer: ['You cast it by accident, and it is magnificent.', 'Chromatic Orb. You let it choose the colour.', 'Something old and draconic wakes up in you, and helps.'],
+  warlock: ['Eldritch Blast. It was perhaps too much. It worked, though.', 'Your patron sends a small round of applause.', 'You say the word you were told never to say. It is \u201Cplease\u201D.'],
+};
+const SIGNED_FROM = '2027-01-01'; // pages written before then keep their words
+
 // The hero's name for a finished chapter, by the ability played most. It grows with each win.
 const EPITHETS = {
   str: ['the Stubborn', 'the Unbudging', 'Gatebreaker', 'the Mountain'],
@@ -674,7 +837,7 @@ function byDay(state) {
   return new Map([...days].sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
-function buildPage(day, index, entries, previousDay) {
+function buildPage(day, index, entries, previousDay, cls) {
   const chapterIndex = Math.floor(index / PAGES_PER_CHAPTER);
   const chapter = CHAPTERS[chapterIndex % CHAPTERS.length];
   const scene = chapter.scenes[index % PAGES_PER_CHAPTER];
@@ -684,7 +847,8 @@ function buildPage(day, index, entries, previousDay) {
     const act = seen.has(e.ability) ? pick(AGAIN[e.ability], e.id, used) : scene[e.ability];
     seen.add(e.ability);
     const turn = turnOf(e);
-    return { id: e.id, quest: e.title, ability: e.ability, turn, act, result: pick(TURNS[turn], `${e.id}${e.die}`, used) };
+    const own = turn === 'crit' && day >= SIGNED_FROM && SIGNATURES[cls]?.some((t) => !used.has(t));
+    return { id: e.id, quest: e.title, ability: e.ability, turn, act, result: pick(own ? SIGNATURES[cls] : TURNS[turn], `${e.id}${e.die}`, used) };
   });
   const good = lines.filter((l) => l.turn === 'success' || l.turn === 'crit').length;
   const away = previousDay ? daysBetween(previousDay, day) - 1 : 0;
@@ -704,7 +868,7 @@ function buildPage(day, index, entries, previousDay) {
 export function pages(state) {
   let previous = null;
   return [...byDay(state)].map(([day, entries], i) => {
-    const page = buildPage(day, i, entries, previous);
+    const page = buildPage(day, i, entries, previous, state.hero?.cls);
     previous = day;
     return page;
   });
@@ -716,7 +880,7 @@ export function pageFor(state, day) {
   const found = written.find((p) => p.day === day);
   if (found) return found;
   const earlier = written.filter((p) => p.day < day);
-  return buildPage(day, earlier.length, [], earlier.at(-1)?.day ?? null);
+  return buildPage(day, earlier.length, [], earlier.at(-1)?.day ?? null, state.hero?.cls);
 }
 
 /** The line a finished quest wrote, or null once it is taken back. */
@@ -751,4 +915,4 @@ export function finishedChapters(state, today = null) {
 /** The name the hero goes by now, such as 'the Stubborn', or null before the first chapter ends. */
 export const epithet = (state, today = null) => finishedChapters(state, today).at(-1)?.epithet ?? null;
 
-export const _content = { CHAPTERS, AGAIN, TURNS, EPITHETS };
+export const _content = { CHAPTERS, AGAIN, TURNS, EPITHETS, SIGNATURES };

@@ -1,58 +1,56 @@
-// What the hero wins: chore dragons to beat, gear to wear and a small dragon to raise.
+// What the hero wins: monsters to beat, gear to wear and a small dragon to raise.
 // Pure functions over the saved log. Only the player's choices are saved (hero.worn, hero.petName),
 // so taking a card back takes back its damage and anything that damage won.
 
+import { MONSTERS, elderName } from './monsters.js';
 import { afterHit, newDay, trickFor } from './tricks.js';
 
-export const SLOTS = { head: 'Head', hand: 'Main hand', off: 'Off hand', back: 'Back' };
+export { MONSTERS };
 
-// Every piece adds to the roll for one ability while it is worn.
+export const SLOTS = { head: 'Head', hand: 'Main hand', off: 'Off hand', back: 'Back', body: 'Body', feet: 'Feet', ring: 'Ring' };
+
+// Every piece adds to the roll for one ability while it is worn. `kind` and `rarity` use the words of the rules.
+// Common adds 1, uncommon and rare add 2, very rare and legendary add 3. `gold` marks what natural 20s find.
 export const ITEMS = {
-  saucepan: { slot: 'head', name: 'Saucepan Helm', ability: 'con', bonus: 1, line: 'Dented by use. Rings when you are right.' },
-  colander: { slot: 'head', name: 'Colander of Clarity', ability: 'int', bonus: 1, line: 'Lets the good thoughts stay in.' },
-  showercap: { slot: 'head', name: 'Shower Cap of Calm', ability: 'wis', bonus: 1, line: 'Nothing gets through. Nothing.' },
-  mop: { slot: 'hand', name: 'Mop of Reach', ability: 'str', bonus: 1, line: 'Ten feet, if you lean.' },
-  plunger: { slot: 'hand', name: 'Plunger of Authority', ability: 'cha', bonus: 1, line: 'People listen to whoever is holding it.' },
-  duster: { slot: 'hand', name: 'Duster of Finesse', ability: 'dex', bonus: 1, line: 'One touch, and it is gone.' },
-  binlid: { slot: 'off', name: 'Bin Lid Shield', ability: 'str', bonus: 1, line: 'Has stopped worse than dragons.' },
-  mitt: { slot: 'off', name: 'Oven Mitt of Warding', ability: 'cha', bonus: 1, line: 'Fireproof, and good for waving.' },
-  clipboard: { slot: 'off', name: 'Clipboard of Truth', ability: 'int', bonus: 1, line: 'Every box on it is ticked.' },
-  teatowel: { slot: 'back', name: 'Tea Towel Cape', ability: 'dex', bonus: 1, line: 'Snaps in the wind. Snaps at siblings.' },
-  duvet: { slot: 'back', name: 'Duvet Mantle', ability: 'con', bonus: 1, line: 'Leaving it was the first victory.' },
-  bathrobe: { slot: 'back', name: 'Robe of Sunday', ability: 'wis', bonus: 1, line: 'It has pockets. They have biscuits.' },
-  crown: { slot: 'head', name: 'Crown of the Clean Kitchen', ability: 'cha', bonus: 2, gold: true, line: 'Worn until somebody makes toast.' },
-  spatula: { slot: 'hand', name: 'The Golden Spatula', ability: 'dex', bonus: 2, gold: true, line: 'Nothing has ever stuck to it.' },
-  mug: { slot: 'off', name: 'The Last Clean Mug', ability: 'wis', bonus: 2, gold: true, line: 'There was one all along.' },
-  laundry: { slot: 'back', name: 'Cape of Folded Laundry', ability: 'str', bonus: 2, gold: true, line: 'Folded. And put away. Legends say.' },
+  saucepan: { slot: 'head', name: 'Saucepan Helm', ability: 'con', bonus: 1, kind: 'Armor', rarity: 'Common', line: 'Dented by use. Rings when you are right.' },
+  colander: { slot: 'head', name: 'Colander of Clarity', ability: 'int', bonus: 1, kind: 'Wondrous Item', rarity: 'Common', line: 'Lets the good thoughts stay in.' },
+  showercap: { slot: 'head', name: 'Shower Cap of Calm', ability: 'wis', bonus: 1, kind: 'Wondrous Item', rarity: 'Common', line: 'Nothing gets through. Nothing.' },
+  mop: { slot: 'hand', name: 'Mop of Reach', ability: 'str', bonus: 1, kind: 'Weapon', rarity: 'Common', line: 'Ten feet, if you lean.' },
+  plunger: { slot: 'hand', name: 'Plunger of Authority', ability: 'cha', bonus: 1, kind: 'Rod', rarity: 'Common', line: 'People listen to whoever is holding it.' },
+  duster: { slot: 'hand', name: 'Duster of Finesse', ability: 'dex', bonus: 1, kind: 'Wand', rarity: 'Common', line: 'One touch, and it is gone.' },
+  binlid: { slot: 'off', name: 'Bin Lid Shield', ability: 'str', bonus: 1, kind: 'Armor (Shield)', rarity: 'Common', line: 'Has stopped worse than goblins.' },
+  mitt: { slot: 'off', name: 'Oven Mitt of Warding', ability: 'cha', bonus: 1, kind: 'Wondrous Item', rarity: 'Common', line: 'Fireproof, and good for waving.' },
+  clipboard: { slot: 'off', name: 'Clipboard of Truth', ability: 'int', bonus: 1, kind: 'Wondrous Item', rarity: 'Common', line: 'Every box on it is ticked.' },
+  teatowel: { slot: 'back', name: 'Tea Towel Cape', ability: 'dex', bonus: 1, kind: 'Wondrous Item', rarity: 'Common', line: 'Snaps in the wind. Snaps at siblings.' },
+  duvet: { slot: 'back', name: 'Duvet Mantle', ability: 'con', bonus: 1, kind: 'Wondrous Item', rarity: 'Common', line: 'Leaving it was the first victory.' },
+  bathrobe: { slot: 'back', name: 'Robe of Sunday', ability: 'wis', bonus: 1, kind: 'Wondrous Item', rarity: 'Common', line: 'It has pockets. They have biscuits.' },
+  bagofholding: { slot: 'off', name: 'Bag of Holding', ability: 'cha', bonus: 2, kind: 'Wondrous Item', rarity: 'Uncommon', line: 'Bigger inside than out. There is always something in it for a guest.' },
+  elvencloak: { slot: 'back', name: 'Cloak of Elvenkind', ability: 'dex', bonus: 2, kind: 'Wondrous Item', rarity: 'Uncommon', line: 'With the hood up, nobody can ask you to help them move.' },
+  wingedboots: { slot: 'feet', name: 'Winged Boots', ability: 'con', bonus: 2, kind: 'Wondrous Item', rarity: 'Uncommon', line: 'An hour of flight. The stairs feel shorter already.' },
+  flametongue: { slot: 'hand', name: 'Flame Tongue', ability: 'str', bonus: 2, kind: 'Weapon', rarity: 'Rare', line: 'Say the word and the blade burns. Also good for toast.' },
+  staffoffire: { slot: 'hand', name: 'Staff of Fire', ability: 'int', bonus: 3, kind: 'Staff', rarity: 'Very Rare', line: 'Ten charges of fire. Read the label first.' },
+  ringofprotection: { slot: 'ring', name: 'Ring of Protection', ability: 'wis', bonus: 2, kind: 'Ring', rarity: 'Rare', line: 'A small, steady feeling that you will be fine.' },
+  dwarvenplate: { slot: 'body', name: 'Dwarven Plate', ability: 'con', bonus: 3, kind: 'Armor', rarity: 'Very Rare', line: 'Nothing pushes you around in it. Not even Monday.' },
+  vorpalsword: { slot: 'hand', name: 'Vorpal Sword', ability: 'dex', bonus: 3, kind: 'Weapon', rarity: 'Legendary', line: 'One clean cut. The to-do list never felt it.' },
+  crown: { slot: 'head', name: 'Crown of the Clean Kitchen', ability: 'cha', bonus: 2, gold: true, kind: 'Wondrous Item', rarity: 'Rare', line: 'Worn until somebody makes toast.' },
+  spatula: { slot: 'hand', name: 'The Golden Spatula', ability: 'dex', bonus: 2, gold: true, kind: 'Weapon', rarity: 'Rare', line: 'Nothing has ever stuck to it.' },
+  mug: { slot: 'off', name: 'The Last Clean Mug', ability: 'wis', bonus: 2, gold: true, kind: 'Wondrous Item', rarity: 'Rare', line: 'There was one all along.' },
+  laundry: { slot: 'back', name: 'Cape of Folded Laundry', ability: 'str', bonus: 2, gold: true, kind: 'Wondrous Item', rarity: 'Rare', line: 'Folded. And put away. Legends say.' },
 };
 
-// Fought one after another. There is no deadline, and they never hit back.
-const DRAGONS = [
-  { name: 'Dust Dragon', weak: 'dex', item: 'duster', line: 'Lives under the bed. Has done well there.' },
-  { name: 'Dish Drake', weak: 'con', item: 'saucepan', line: 'Says it is soaking. It has been soaking since Sunday.' },
-  { name: 'Laundry Dragon', weak: 'str', item: 'teatowel', line: 'Sleeps on the chair. You know the chair.' },
-  { name: 'Inbox Wyrm', weak: 'int', item: 'clipboard', line: 'Cut off one head and it replies to all.' },
-  { name: 'Snooze Serpent', weak: 'con', item: 'duvet', line: 'Asks for nine more minutes, every nine minutes.' },
-  { name: 'Unanswered Hydra', weak: 'cha', item: 'plunger', line: 'Each head is a message you meant to get back to.' },
-  { name: 'Scroll Serpent', weak: 'wis', item: 'showercap', line: 'It has no end. People have checked.' },
-  { name: 'Bin Night Beast', weak: 'str', item: 'binlid', line: 'Comes once a week, always at bedtime.' },
-  { name: 'Paperwork Wyvern', weak: 'int', item: 'colander', line: 'Wants its form in triplicate, and in blood.' },
-  { name: 'Couch Dragon', weak: 'dex', item: 'mop', line: 'Very comfortable. That is how it gets you.' },
-  { name: 'The Overthinker', weak: 'wis', item: 'bathrobe', line: 'Would like to go over that thing from 2014.' },
-  { name: 'Small Talk Basilisk', weak: 'cha', item: 'mitt', line: 'Meet its eye and you will discuss the weather.' },
-];
 const FINDS = [[1, 'crown'], [3, 'spatula'], [6, 'mug'], [10, 'laundry']]; // nth natural 20 -> golden gear
 
 /** The first can fall on day one. Health grows, then levels off at about a week of steady play. */
 export const dragonHealth = (index) => Math.min(40 + 40 * index, 400);
 const MAX_POLISH = 2; // times one piece can be improved
+/** `dragon` in the names here means the current foe, whatever it is. */
 function dragonAt(index) {
-  const round = Math.floor(index / DRAGONS.length);
-  const d = DRAGONS[index % DRAGONS.length];
-  return { ...d, number: index + 1, name: round ? `Elder ${d.name.replace(/^The /, '')}` : d.name, item: round ? null : d.item, polish: round && round <= MAX_POLISH ? d.item : null, health: dragonHealth(index) };
+  const round = Math.floor(index / MONSTERS.length);
+  const d = MONSTERS[index % MONSTERS.length];
+  return { ...d, number: index + 1, elder: round > 0, name: round ? elderName(d.name) : d.name, item: round ? null : d.item, polish: round && round <= MAX_POLISH ? d.item : null, health: dragonHealth(index) };
 }
 
-// The pet comes as an egg from the first dragon and grows with quests, never with time.
+// The pet comes as an egg from the first monster and grows with quests, never with time.
 const STAGES = [
   { stage: 'egg', at: 0, help: 0 },
   { stage: 'hatchling', at: 5, help: 2 },
@@ -65,7 +63,7 @@ const most = (list) => list.reduce((best, k) => (list.filter((x) => x === k).len
 function walk(state) {
   const log = state.log.filter((e) => !e.undone).sort((a, b) => (a.first ?? a.at) - (b.first ?? b.at));
   const slain = [], items = [], polish = {}, hits = new Map(), raised = [];
-  let so = newDay(null); // today's hits so far, for the dragon's trick
+  let so = newDay(null); // today's hits so far, for the monster's trick
   let index = 0, hurt = 0, twenties = 0, hatched = false;
   for (const e of log) {
     const target = dragonAt(index);
@@ -83,11 +81,11 @@ function walk(state) {
       if (stageAt(raised.length) > before) hit.pet = STAGES[stageAt(raised.length)].stage;
     }
     hurt += damage;
-    // Damage left over carries on to the next dragon.
+    // Damage left over carries on to the next monster.
     for (let d = target; hurt >= d.health; d = dragonAt(index)) {
       hurt -= d.health;
       index++;
-      slain.push({ number: d.number, name: d.name, day: e.day, item: d.item });
+      slain.push({ id: d.id, number: d.number, name: d.name, day: e.day, item: d.item });
       hit.slain.push(d.name);
       if (d.item) hit.items.push(d.item);
       if (d.polish) { hit.polished.push(d.polish); polish[d.polish] = (polish[d.polish] || 0) + 1; }
@@ -147,7 +145,7 @@ export function wearing(state) {
     .map((slot) => [slot, worn[slot]]));
 }
 
-/** What a piece adds now. Elder dragons improve the piece their younger self dropped. */
+/** What a piece adds now. Elders improve the piece their younger self dropped. */
 export const bonusOf = (state, id) => ITEMS[id].bonus + (walk(state).polish[id] || 0);
 
 /** What worn gear adds to rolls, by ability. */
@@ -164,5 +162,3 @@ export function wear(state, id) {
   const { [ITEMS[id].slot]: on, ...rest } = wearing(state);
   return { ...state, hero: { ...state.hero, worn: on === id ? rest : { ...rest, [ITEMS[id].slot]: id } } };
 }
-
-export const _dragons = DRAGONS;

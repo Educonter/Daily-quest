@@ -1,6 +1,9 @@
 // Game rules. Pure functions: no DOM, no clock, no storage, so they can be tested in Node.
 
 import { gearBonus } from './hoard.js';
+import { BACKGROUNDS, FEATURES, SPECIES } from './lore.js';
+
+export { BACKGROUNDS, SKILLS, SPECIES, skillFor } from './lore.js';
 
 export const ABILITIES = {
   str: { name: 'Strength', hint: 'Workouts, lifting, chores' },
@@ -20,13 +23,21 @@ export const DIFFICULTIES = {
 
 // Starting scores are the classic 15, 14, 13, 12, 10, 8 spread, arranged per class.
 // `skills` are the two proficient abilities; the first is the class's main one.
+// They are the class's saving throws in the SRD 5.2.1, and hit dice and subclasses come from there too.
+// `hitDie` and `subclass` are for the character sheet only.
 export const CLASSES = {
-  fighter: { name: 'Fighter', skills: ['str', 'con'], scores: { str: 15, con: 14, dex: 13, wis: 12, cha: 10, int: 8 }, line: 'Trains hard and hits harder.' },
-  barbarian: { name: 'Barbarian', skills: ['con', 'str'], scores: { con: 15, str: 14, dex: 13, wis: 12, cha: 10, int: 8 }, line: 'Runs on stamina and stubbornness.' },
-  rogue: { name: 'Rogue', skills: ['dex', 'int'], scores: { dex: 15, int: 14, cha: 13, con: 12, wis: 10, str: 8 }, line: 'Quick hands, quicker plans.' },
-  wizard: { name: 'Wizard', skills: ['int', 'wis'], scores: { int: 15, wis: 14, con: 13, dex: 12, cha: 10, str: 8 }, line: 'Reads the whole library.' },
-  cleric: { name: 'Cleric', skills: ['wis', 'cha'], scores: { wis: 15, cha: 14, con: 13, str: 12, int: 10, dex: 8 }, line: 'Calm, steady, looks after people.' },
-  bard: { name: 'Bard', skills: ['cha', 'dex'], scores: { cha: 15, dex: 14, wis: 13, int: 12, con: 10, str: 8 }, line: 'Knows everyone in the tavern.' },
+  fighter: { name: 'Fighter', hitDie: 10, subclass: 'Champion', skills: ['str', 'con'], scores: { str: 15, con: 14, dex: 13, wis: 12, cha: 10, int: 8 }, line: 'Trains hard and hits harder.' },
+  barbarian: { name: 'Barbarian', hitDie: 12, subclass: 'Path of the Berserker', skills: ['con', 'str'], scores: { con: 15, str: 14, dex: 13, wis: 12, cha: 10, int: 8 }, line: 'Runs on stamina and stubbornness.' },
+  rogue: { name: 'Rogue', hitDie: 8, subclass: 'Thief', skills: ['dex', 'int'], scores: { dex: 15, int: 14, cha: 13, con: 12, wis: 10, str: 8 }, line: 'Quick hands, quicker plans.' },
+  wizard: { name: 'Wizard', hitDie: 6, subclass: 'Evoker', skills: ['int', 'wis'], scores: { int: 15, wis: 14, con: 13, dex: 12, cha: 10, str: 8 }, line: 'Reads the whole library.' },
+  cleric: { name: 'Cleric', hitDie: 8, subclass: 'Life Domain', skills: ['wis', 'cha'], scores: { wis: 15, cha: 14, con: 13, str: 12, int: 10, dex: 8 }, line: 'Calm, steady, looks after people.' },
+  bard: { name: 'Bard', hitDie: 8, subclass: 'College of Lore', skills: ['cha', 'dex'], scores: { cha: 15, dex: 14, wis: 13, int: 12, con: 10, str: 8 }, line: 'Knows everyone in the tavern.' },
+  druid: { name: 'Druid', hitDie: 8, subclass: 'Circle of the Land', skills: ['wis', 'int'], scores: { wis: 15, con: 14, int: 13, dex: 12, cha: 10, str: 8 }, line: 'Talks to the houseplants. They answer.' },
+  monk: { name: 'Monk', hitDie: 8, subclass: 'Warrior of the Open Hand', skills: ['dex', 'str'], scores: { dex: 15, wis: 14, con: 13, str: 12, int: 10, cha: 8 }, line: 'One thing at a time, done completely.' },
+  paladin: { name: 'Paladin', hitDie: 10, subclass: 'Oath of Devotion', skills: ['cha', 'wis'], scores: { cha: 15, str: 14, wis: 13, con: 12, int: 10, dex: 8 }, line: 'Made a promise, and is keeping it.' },
+  ranger: { name: 'Ranger', hitDie: 10, subclass: 'Hunter', skills: ['dex', 'str'], scores: { dex: 15, str: 14, wis: 13, con: 12, int: 10, cha: 8 }, line: 'Would rather be outside, and usually is.' },
+  sorcerer: { name: 'Sorcerer', hitDie: 6, subclass: 'Draconic Sorcery', skills: ['cha', 'con'], scores: { cha: 15, con: 14, dex: 13, int: 12, wis: 10, str: 8 }, line: 'Never studied. Sparks anyway.' },
+  warlock: { name: 'Warlock', hitDie: 8, subclass: 'Fiend Patron', skills: ['cha', 'wis'], scores: { cha: 15, wis: 14, con: 13, dex: 12, int: 10, str: 8 }, line: 'Has an arrangement with something.' },
 };
 
 export const MAX_LEVEL = 20;
@@ -49,16 +60,22 @@ export const signed = (n) => (n < 0 ? `\u2212${-n}` : `+${n}`);
 export const tierFor = (level) => (level >= 17 ? 4 : level >= 11 ? 3 : level >= 5 ? 2 : 1);
 export const RANKS = { 1: 'Novice', 2: 'Seasoned', 3: 'Renowned', 4: 'Legendary' };
 
+/**
+ * What each level brings, in order. A `perk` changes how the app plays and says how.
+ * A `feature` is what the rules call that level of the class: a name and a line of colour, no effect.
+ */
 export function perksFor(cls) {
   const [main, second] = CLASSES[cls].skills.map((k) => ABILITIES[k].name);
-  return [
+  const perks = [
     { level: 3, name: `${main} advantage`, text: `Roll two dice on ${main} quests and keep the better one.` },
     { level: 5, name: 'Seasoned gear', text: 'A silver frame for your hero.' },
     { level: 7, name: 'Keen edge', text: 'A 19 now counts as a critical, like a 20.' },
     { level: 11, name: `${second} advantage`, text: `Roll two dice on ${second} quests too, and earn a gold frame.` },
     { level: 15, name: 'Deadly edge', text: 'An 18 now counts as a critical too.' },
     { level: 17, name: 'Legendary aura', text: 'Your hero glows. Everyone notices.' },
-  ];
+  ].map((p) => ({ ...p, type: 'perk' }));
+  const features = FEATURES[cls].map(([level, name, text]) => ({ level, name, text, type: 'feature' }));
+  return [...features, ...perks].sort((a, b) => a.level - b.level);
 }
 
 export const totalXp = (state) => state.log.reduce((sum, e) => sum + (e.undone ? 0 : e.xp), 0);
@@ -222,6 +239,10 @@ export const guessAbility = (title) => GUESSES.find(([, re]) => re.test(title))?
 
 /** Accept only a well-formed save, so that a bad paste cannot break the app. */
 const known = (table, key) => typeof key === 'string' && Object.hasOwn(table, key);
+/** Species and background are optional, and heroes from before them have none. One we do not know is dropped, not fatal. */
+function origins({ species, background, ...hero }) {
+  return { ...hero, ...(known(SPECIES, species) && { species }), ...(known(BACKGROUNDS, background) && { background }) };
+}
 export function parseBackup(text) {
   let s;
   try { s = JSON.parse(text); } catch { return null; }
@@ -231,5 +252,5 @@ export function parseBackup(text) {
       && ['daily', 'days', 'once'].includes(q.repeat) && Array.isArray(q.days))
     && s.log.every((e) => e && /^[\w-]+$/.test(e.id) && typeof e.title === 'string' && Number.isFinite(e.xp) && Number.isFinite(e.die)
       && Array.isArray(e.rolls) && e.rolls.length > 0 && e.rolls.every(Number.isFinite) && known(ABILITIES, e.ability) && /^\d{4}-\d\d-\d\d$/.test(e.day));
-  return ok ? { v: 1, hero: { ...s.hero, look: { skin: 2, hair: 0, style: 'short', ...s.hero.look }, boosts: { ...s.hero.boosts } }, quests: s.quests, log: s.log } : null;
+  return ok ? { v: 1, hero: { ...origins(s.hero), look: { skin: 2, hair: 0, style: 'short', ...s.hero.look }, boosts: { ...s.hero.boosts } }, quests: s.quests, log: s.log } : null;
 }

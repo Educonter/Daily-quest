@@ -16,10 +16,17 @@ test('modifiers and proficiency follow the tabletop tables', () => {
   assert.deepEqual([8, 9, 10, 11, 15, 20].map(r.modifier), [-1, -1, 0, 0, 2, 5]);
   assert.deepEqual([1, 4, 5, 9, 13, 17, 20].map(r.proficiency), [2, 2, 3, 4, 5, 6, 6]);
 });
-test('every class covers a different main ability', () => {
+test('twelve classes, with every ability the main one of some class', () => {
   const mains = Object.values(r.CLASSES).map((c) => c.skills[0]);
-  assert.equal(new Set(mains).size, 6);
+  assert.deepEqual([mains.length, new Set(mains).size], [12, 6]);
   for (const c of Object.values(r.CLASSES)) assert.deepEqual(Object.values(c.scores).sort((a, b) => b - a), [15, 14, 13, 12, 10, 8]);
+  for (const [cls, c] of Object.entries(r.CLASSES)) {
+    assert.ok([6, 8, 10, 12].includes(c.hitDie) && c.subclass && c.line);
+    const levels = r.perksFor(cls).map((p) => p.level);
+    assert.deepEqual(levels, [...levels].sort((a, b) => a - b));
+    assert.equal(r.perksFor(cls).filter((p) => p.type === 'perk').length, 6);
+    assert.ok(r.perksFor(cls).filter((p) => p.type === 'feature').every((p) => p.name && p.text && p.level >= 1 && p.level <= 20));
+  }
 });
 test('a roll never costs XP', () => {
   assert.deepEqual([r.judge([1], 0, 'medium', 20).xp, r.judge([13], 0, 'medium', 20).xp, r.judge([20], -5, 'medium', 20).xp], [35, 53, 70]);
@@ -94,4 +101,19 @@ test('backups round-trip and junk is refused', () => {
   g.hero.look = { skin: 1, hair: 3, style: 'long' };
   assert.deepEqual(r.parseBackup(JSON.stringify(g)), g);
   for (const bad of ['', '{}', 'null', '{"v":1}', JSON.stringify({ ...g, quests: [{ id: '"><img>' }] })]) assert.equal(r.parseBackup(bad), null);
+});
+test('species and background are optional, kept when known and dropped when not', () => {
+  const load = (hero) => r.parseBackup(JSON.stringify(game({ hero: { ...game().hero, ...hero } }))).hero;
+  assert.deepEqual([load({}).species, load({}).background], [undefined, undefined]);
+  assert.deepEqual([load({ species: 'elf', background: 'sage' }).species, load({ species: 'elf', background: 'sage' }).background], ['elf', 'sage']);
+  assert.deepEqual(Object.keys(load({ species: '<b>', background: 'toString' })).sort(), Object.keys(load({})).sort());
+  for (const b of Object.values(r.BACKGROUNDS)) assert.ok(b.skills.every((k) => r.SKILLS[k]));
+});
+test('a quest shows the skill it looks like, and the roll does not care', () => {
+  const skill = (title, ability) => r.skillFor({ title, ability });
+  assert.equal(Object.keys(r.SKILLS).length, 18);
+  assert.deepEqual([skill('Walk the dog', 'con'), skill('Water the plants', 'wis'), skill('Call mum', 'cha'), skill('Read 10 pages', 'int')], ['animal', 'nature', 'persuasion', 'history']);
+  assert.deepEqual([skill('Xyz', 'str'), skill('Xyz', 'con')], ['athletics', null]);
+  const roll = (title) => r.complete(game(), q({ title }), DAY, die(9)).entry.total;
+  assert.equal(roll('Walk the dog'), roll('Xyz'));
 });
